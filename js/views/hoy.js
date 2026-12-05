@@ -123,7 +123,7 @@ const ViewHoy = (() => {
     }
   }
 
-  function cardReserva(r, unidades = []) {
+  function cardReserva(r, unidades = [], reservas = []) {
     const estado = Utils.estadoReservaSuite(r);
     const unidad = r.sin_asignar ? "sin asignar" : (r.unidad || "—");
     const subPartes = [unidad];
@@ -147,13 +147,11 @@ const ViewHoy = (() => {
       ? `<div class="card-detail" hidden>${filas.map(([label, val]) => `<div class="card-detail-label">${label}</div><div>${val}</div>`).join("")}</div>`
       : "";
 
-    const tipoReserva = r.tipo_unidad ? (r.tipo_unidad.trim().toLowerCase().includes("cuarto") ? "cuarto" : "suite") : null;
-    const unidadesListas = unidades.filter(u => u.estado === "Lista" && (!tipoReserva || u.tipo === tipoReserva));
     const asignar = r.sin_asignar
       ? `<div class="card-asignar">
           <select class="select-unidad">
             <option value="">Elegir unidad…</option>
-            ${unidadesListas.map(u => `<option value="${Utils.escapeHtml(u.id)}">${Utils.escapeHtml(u.nombre)}</option>`).join("")}
+            ${Utils.opcionesUnidad(r, unidades, reservas)}
           </select>
           <button type="button" class="btn-asignar" data-reserva-id="${Utils.escapeHtml(r.id)}">Asignar</button>
         </div>`
@@ -310,6 +308,9 @@ const ViewHoy = (() => {
       const horizonte = Utils.addDays(manana, 29); // ventana de 30 días desde mañana
       const [data, limpieza, rango] = await Promise.all([Api.hoy(), Api.limpieza(), Api.ocupacion(manana, horizonte)]);
       const unidades = limpieza.unidades || [];
+      // Reservas desde mañana: alcanzan para saber qué unidad está libre para un ingreso de hoy
+      // (las que salen hoy no se superponen).
+      const reservas = rango.suites || [];
       const mesasFuturas = (rango.mesas || []).filter(m => m.fecha >= manana);
       const checkinsActivos = (data.checkins || []).filter(r => r.estado !== "Cancelada");
       const checkoutsActivos = (data.checkouts || []).filter(r => r.estado !== "Cancelada");
@@ -318,8 +319,8 @@ const ViewHoy = (() => {
 
       elEstado().textContent = "";
       elContent().innerHTML =
-        seccion("Ingresos de hoy", checkinsActivos, r => cardReserva(r, unidades), "Sin ingresos hoy.") +
-        seccion("Salidas de hoy", checkoutsActivos, r => cardReserva(r, unidades), "Sin salidas hoy.") +
+        seccion("Ingresos de hoy", checkinsActivos, r => cardReserva(r, unidades, reservas), "Sin ingresos hoy.") +
+        seccion("Salidas de hoy", checkoutsActivos, r => cardReserva(r, unidades, reservas), "Sin salidas hoy.") +
         seccion(tituloMesas("Reservas de hoy", turnosHoy), turnosHoy, cardTurnoHoy, "Sin reservas de mesa hoy.") +
         seccion(tituloMesas("Próximas reservas de mesa", diasFuturos), diasFuturos, cardDia, "Sin reservas de mesa próximas.");
     } catch (err) {

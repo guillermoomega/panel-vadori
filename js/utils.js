@@ -118,8 +118,40 @@ const Utils = (() => {
     return /^cama/i.test(t) ? t : "Cama " + t.toLowerCase();
   }
 
+  // Unidades que se le pueden asignar a una reserva: las de su tipo sin otra reserva no cancelada que se
+  // superponga en fechas (mismo criterio que panel_asignar: el ingreso de una puede coincidir con la salida
+  // de otra). Si es un cuarto y no queda ninguno libre, se ofrecen las suites libres como upgrade.
+  // `reservas` tiene que cubrir toda la estadía de `r` (lista de /ocupacion).
+  function unidadesAsignables(r, unidades, reservas) {
+    const checkout = r.checkout && r.checkout > r.checkin ? r.checkout : addDays(r.checkin, 1);
+    const ocupadas = new Set(reservas
+      .filter(o => o.id !== r.id && o.unidad_id && o.estado !== "Cancelada" && o.checkin < checkout && o.checkout > r.checkin)
+      .map(o => o.unidad_id));
+    const libres = unidades.filter(u => !ocupadas.has(u.id));
+    const tipo = r.tipo_unidad ? (r.tipo_unidad.trim().toLowerCase().includes("cuarto") ? "cuarto" : "suite") : null;
+    const opciones = libres.filter(u => !tipo || u.tipo === tipo).map(u => ({ unidad: u, upgrade: false }));
+    if (!opciones.length && tipo === "cuarto") {
+      opciones.push(...libres.filter(u => u.tipo === "suite").map(u => ({ unidad: u, upgrade: true })));
+    }
+    return opciones;
+  }
+
+  // <option> del selector de unidad. Para un ingreso de hoy se aclara si la unidad todavía no está lista.
+  function opcionesUnidad(r, unidades, reservas) {
+    const opciones = unidadesAsignables(r, unidades, reservas);
+    if (!opciones.length) return `<option value="" disabled>Sin unidades libres en esas fechas</option>`;
+    const hoy = todayISO();
+    return opciones.map(({ unidad: u, upgrade }) => {
+      let texto = u.nombre;
+      if (upgrade) texto += " (upgrade)";
+      if (r.checkin === hoy && u.estado && u.estado !== "Lista") texto += ` — ${u.estado.toLowerCase()}`;
+      return `<option value="${escapeHtml(u.id)}">${escapeHtml(texto)}</option>`;
+    }).join("");
+  }
+
   return {
     todayISO, addDays, fechaLarga, fechaCorta, fechaAbrev, fechaCortaConDia, rangoFechas, camaLabel,
+    unidadesAsignables, opcionesUnidad,
     estadoReservaSuite, badgeClaseReserva,
     badgeClaseLimpieza, claseCardLimpieza,
     escapeHtml, formatMonto, tipoUnidadLabel

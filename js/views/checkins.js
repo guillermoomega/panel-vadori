@@ -103,7 +103,7 @@ const ViewCheckins = (() => {
     }
   }
 
-  function cardCheckin(r, unidades = []) {
+  function cardCheckin(r, unidades = [], reservas = []) {
     const estado = Utils.estadoReservaSuite(r);
     const unidad = r.sin_asignar ? "sin asignar" : (r.unidad || "—");
     const subPartes = [unidad];
@@ -127,13 +127,11 @@ const ViewCheckins = (() => {
       ? `<div class="card-detail" hidden>${filas.map(([label, val]) => `<div class="card-detail-label">${label}</div><div>${val}</div>`).join("")}</div>`
       : "";
 
-    const tipoReserva = r.tipo_unidad ? (r.tipo_unidad.trim().toLowerCase().includes("cuarto") ? "cuarto" : "suite") : null;
-    const unidadesListas = unidades.filter(u => u.estado === "Lista" && (!tipoReserva || u.tipo === tipoReserva));
     const asignar = r.sin_asignar
       ? `<div class="card-asignar">
           <select class="select-unidad">
             <option value="">Elegir unidad…</option>
-            ${unidadesListas.map(u => `<option value="${Utils.escapeHtml(u.id)}">${Utils.escapeHtml(u.nombre)}</option>`).join("")}
+            ${Utils.opcionesUnidad(r, unidades, reservas)}
           </select>
           <button type="button" class="btn-asignar" data-reserva-id="${Utils.escapeHtml(r.id)}">Asignar</button>
         </div>`
@@ -192,10 +190,20 @@ const ViewCheckins = (() => {
         .filter(r => r.checkout >= desde && r.checkin <= hasta)
         .sort((a, b) => a.checkin.localeCompare(b.checkin) || (a.huesped || "").localeCompare(b.huesped || ""));
 
+      // Para ofrecer solo unidades libres hacen falta todas las reservas que tocan la estadía de cada ingreso
+      // sin asignar, que puede salirse del rango mostrado.
+      const sinAsignar = checkins.filter(r => r.sin_asignar && r.estado !== "Cancelada");
+      let reservas = data.suites || [];
+      if (sinAsignar.length) {
+        const ini = sinAsignar.reduce((m, r) => (r.checkin < m ? r.checkin : m), desde);
+        const fin = sinAsignar.reduce((m, r) => (r.checkout && r.checkout > m ? r.checkout : m), hasta);
+        if (ini < desde || fin > hasta) reservas = (await Api.ocupacion(ini, fin)).suites || [];
+      }
+
       const grupos = agruparPorDia(checkins);
       const contenido = grupos.length
         ? grupos.map(([fecha, items]) =>
-            `<div class="section-title">${Utils.escapeHtml(Utils.fechaLarga(fecha))}</div>${items.map(r => cardCheckin(r, unidades)).join("")}`
+            `<div class="section-title">${Utils.escapeHtml(Utils.fechaLarga(fecha))}</div>${items.map(r => cardCheckin(r, unidades, reservas)).join("")}`
           ).join("")
         : `<div class="empty-msg">Sin ingresos en este período.</div>`;
 
