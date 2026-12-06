@@ -967,3 +967,31 @@ body {
 .cargar-editar-form { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border); }
 .cargar-editar-form .reserva-buscar-fila { gap: 8px; flex-wrap: wrap; }
 .cargar-revisar { margin-top: 10px; font-size: 0.9rem; font-weight: 600; white-space: normal; }
+
+/* M.Pago: selección de transferencias con total */
+.mp-card-sel {
+  outline: 2px solid var(--accent);
+}
+
+.mp-total-bar {
+  position: sticky;
+  bottom: calc(72px + env(safe-area-inset-bottom));
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 12px;
+  padding: 12px 16px;
+  border-radius: 10px;
+  background: var(--accent);
+  color: var(--accent-contrast);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.2);
+}
+
+.mp-total-bar span {
+  flex: 1;
+}
+
+.mp-total-bar .btn-link {
+  color: var(--accent-contrast);
+}

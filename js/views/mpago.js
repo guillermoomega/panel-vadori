@@ -5,6 +5,7 @@ const ViewMpago = (() => {
   let rangoOverride = null; // { desde, hasta } en YYYY-MM-DD, o null = rango por defecto del backend
   let ultimaData = null;
   let abiertos = new Set(); // payment_id con el panel de imputación desplegado
+  let seleccionados = new Set(); // payment_id tildados para sumar el total
   let turnoSeleccionado = {}; // payment_id -> reportes_caja_id elegido
   const TURNO_ACTUAL = "__turno_actual__"; // valor del select para "Imputar al turno actual abierto"
   let listenersAttached = false;
@@ -34,6 +35,24 @@ const ViewMpago = (() => {
         render();
         return;
       }
+      const btnAbrir = ev.target.closest(".btn-abrir-imputar");
+      if (btnAbrir) {
+        const id = btnAbrir.dataset.id;
+        if (abiertos.has(id)) abiertos.delete(id);
+        else abiertos.add(id);
+        rerenderLocal();
+        return;
+      }
+      if (ev.target.closest("#mpago-btn-limpiar")) {
+        seleccionados.clear();
+        rerenderLocal();
+        return;
+      }
+      if (ev.target.closest("#mpago-btn-todas")) {
+        (ultimaData.transferencias || []).forEach(t => seleccionados.add(t.payment_id));
+        rerenderLocal();
+        return;
+      }
       const btnConfirmar = ev.target.closest(".btn-confirmar-imputar");
       if (btnConfirmar) {
         await handleImputar(btnConfirmar);
@@ -44,8 +63,8 @@ const ViewMpago = (() => {
       const chk = ev.target.closest(".mp-check");
       if (chk) {
         const id = chk.dataset.id;
-        if (chk.checked) abiertos.add(id);
-        else abiertos.delete(id);
+        if (chk.checked) seleccionados.add(id);
+        else seleccionados.delete(id);
         rerenderLocal();
         return;
       }
@@ -133,14 +152,18 @@ const ViewMpago = (() => {
     if (t.pagador) subPartes.push(t.pagador);
     if (t.metodo_pago) subPartes.push(t.metodo_pago);
     const sub = subPartes.map(Utils.escapeHtml).join(" · ");
+    const check = `
+          <label class="card-check">
+            <input type="checkbox" class="mp-check" data-id="${Utils.escapeHtml(t.payment_id)}"${seleccionados.has(t.payment_id) ? " checked" : ""}>
+          </label>`;
 
     if (t.imputado) {
       const badge = t.reportes_caja_id
         ? `<span class="badge badge-ok">Imputada</span>`
         : `<span class="badge badge-warn">Imputada · pendiente de turno</span>`;
       return `
-        <div class="card">
-          <div class="card-row">
+        <div class="card${seleccionados.has(t.payment_id) ? " mp-card-sel" : ""}">
+          <div class="card-row">${check}
             <div class="card-main">
               <div class="card-title">${Utils.escapeHtml(t.descripcion || "Transferencia")}</div>
               <div class="card-sub">${sub}</div>
@@ -154,14 +177,10 @@ const ViewMpago = (() => {
     }
 
     const abierto = abiertos.has(t.payment_id);
-    const checked = abierto ? " checked" : "";
 
     return `
-      <div class="card">
-        <div class="card-row">
-          <label class="card-check">
-            <input type="checkbox" class="mp-check" data-id="${Utils.escapeHtml(t.payment_id)}"${checked}>
-          </label>
+      <div class="card${seleccionados.has(t.payment_id) ? " mp-card-sel" : ""}">
+        <div class="card-row">${check}
           <div class="card-main">
             <div class="card-title">${Utils.escapeHtml(t.descripcion || "Transferencia")}</div>
             <div class="card-sub">${sub}</div>
@@ -169,6 +188,7 @@ const ViewMpago = (() => {
           <div class="card-meta">
             <span class="card-hora">${Utils.formatMonto(t.monto)}</span>
             ${t.turno_sugerido ? "" : `<span class="badge badge-warn">Sin turno sugerido</span>`}
+            <button type="button" class="btn-link btn-abrir-imputar" data-id="${Utils.escapeHtml(t.payment_id)}">${abierto ? "Cerrar" : "Imputar"}</button>
           </div>
         </div>
         ${abierto ? `
@@ -184,6 +204,17 @@ const ViewMpago = (() => {
     const turnos = data.turnos_disponibles || [];
     const items = data.transferencias || [];
     const pendientes = items.filter(t => !t.imputado).length;
+    // La selección se conserva al cambiar de rango solo para los pagos que siguen en la lista
+    const ids = new Set(items.map(t => t.payment_id));
+    seleccionados = new Set([...seleccionados].filter(id => ids.has(id)));
+    const sel = items.filter(t => seleccionados.has(t.payment_id));
+    const totalSel = sel.reduce((acc, t) => acc + (Number(t.monto) || 0), 0);
+    const barraTotal = items.length ? `
+      <div class="mp-total-bar">
+        <span>${sel.length ? `${sel.length} seleccionada${sel.length === 1 ? "" : "s"} · <strong>${Utils.formatMonto(totalSel)}</strong>` : "Tildá transferencias para sumarlas"}</span>
+        ${sel.length < items.length ? `<button type="button" id="mpago-btn-todas" class="btn-link">Todas</button>` : ""}
+        ${sel.length ? `<button type="button" id="mpago-btn-limpiar" class="btn-link">Limpiar</button>` : ""}
+      </div>` : "";
 
     const contenido = items.length
       ? items.map(t => cardTransferencia(t, turnos)).join("")
@@ -205,6 +236,7 @@ const ViewMpago = (() => {
       <div class="section-title">Transferencias MercadoPago${pendientes ? ` · ${pendientes} pendiente${pendientes === 1 ? "" : "s"} de imputar` : ""}</div>
       <div class="estado-msg" style="padding-top: 0;">Sólo se muestran pagos que no están vinculados a ninguna reserva o seña.</div>
       ${contenido}
+      ${barraTotal}
     `;
   }
 
