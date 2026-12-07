@@ -701,6 +701,17 @@ body {
   cursor: pointer;
 }
 
+.cc-buscar {
+  margin: 8px 0;
+}
+
+.cc-buscar input {
+  width: 100%;
+  box-sizing: border-box;
+  font-size: 1rem;
+  padding: 8px 10px;
+}
+
 /* --- Nueva reserva (form) --- */
 
 .reserva-form {

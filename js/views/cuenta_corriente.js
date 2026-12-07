@@ -4,7 +4,8 @@ const ViewCuentaCorriente = (() => {
 
   let rangoOverride = null; // { desde, hasta } en YYYY-MM-DD, o null = rango por defecto del backend
   let proveedorFiltro = null; // nombre exacto del proveedor, o null = todos
-  let estadoFiltro = "vencidas"; // "vencidas" | "no_vencidas" | null = todas — arranca en "vencidas" por defecto
+  let estadoFiltro = "vencidas"; // "vencidas" | "no_vencidas" | "pagadas" | null = todas las pendientes — arranca en "vencidas" por defecto
+  let busqueda = ""; // texto libre: proveedor, descripción, categoría, negocio o monto
   let selectedIds = new Set();
   let ultimaData = null;
   let listenersAttached = false;
@@ -12,6 +13,7 @@ const ViewCuentaCorriente = (() => {
   function attachListeners() {
     if (listenersAttached) return;
     listenersAttached = true;
+    attachInput();
     elContent().addEventListener("click", async (ev) => {
       const btnToggle = ev.target.closest("#cc-btn-rango");
       if (btnToggle) {
@@ -54,8 +56,9 @@ const ViewCuentaCorriente = (() => {
       }
       const btnEstadoReset = ev.target.closest("#cc-btn-estado-reset");
       if (btnEstadoReset) {
+        const eraPagadas = estadoFiltro === "pagadas";
         estadoFiltro = null;
-        rerenderLocal();
+        if (eraPagadas) render(); else rerenderLocal();
         return;
       }
       const btnPagarSel = ev.target.closest("#cc-btn-pagar-seleccionados");
@@ -84,8 +87,16 @@ const ViewCuentaCorriente = (() => {
       }
       const selEstado = ev.target.closest("#cc-select-estado");
       if (selEstado) {
+        const antes = estadoFiltro === "pagadas";
         estadoFiltro = selEstado.value || null;
-        rerenderLocal();
+        // Pendientes y pagadas vienen de consultas distintas del backend.
+        if (antes !== (estadoFiltro === "pagadas")) {
+          proveedorFiltro = null;
+          selectedIds.clear();
+          render();
+        } else {
+          rerenderLocal();
+        }
         return;
       }
       const chk = ev.target.closest(".cc-check");
@@ -96,6 +107,33 @@ const ViewCuentaCorriente = (() => {
         rerenderLocal();
       }
     });
+  }
+
+  function attachInput() {
+    elContent().addEventListener("input", (ev) => {
+      const inp = ev.target.closest("#cc-input-buscar");
+      if (!inp) return;
+      busqueda = inp.value;
+      const pos = inp.selectionStart;
+      rerenderLocal();
+      const nuevo = document.getElementById("cc-input-buscar");
+      nuevo.focus();
+      nuevo.setSelectionRange(pos, pos);
+    });
+  }
+
+  function normalizar(t) {
+    return String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  }
+
+  // Busca en proveedor/alias, descripción, categoría, negocio, caja y monto (con o sin puntos de miles).
+  function coincideBusqueda(c) {
+    const q = normalizar(busqueda).trim();
+    if (!q) return true;
+    const montoTxt = c.monto === null || c.monto === undefined ? "" : String(Math.round(c.monto)) + " " + Utils.formatMonto(c.monto);
+    const texto = normalizar([c.proveedor, c.proveedor_alias, c.descripcion, c.categoria, c.negocio, c.origen_pago, montoTxt].join(" "));
+    const textoSinPuntos = texto.replace(/\./g, "");
+    return q.split(/\s+/).every(p => texto.includes(p) || textoSinPuntos.includes(p.replace(/\./g, "")));
   }
 
   function rerenderLocal() {
@@ -154,6 +192,8 @@ const ViewCuentaCorriente = (() => {
     if (error) alert(error.message);
   }
 
+  const ESTADOS = { vencidas: "Vencidas", no_vencidas: "No vencidas", pagadas: "Pagadas" };
+
   function badgeDias(dias) {
     if (dias === null || dias === undefined) return "";
     let clase = "badge-neutral";
@@ -183,8 +223,10 @@ const ViewCuentaCorriente = (() => {
   }
 
   function cardComprobante(c) {
+    const pagada = estadoFiltro === "pagadas";
     const subPartes = [];
     subPartes.push(Utils.fechaLarga(c.fecha));
+    if (c.descripcion) subPartes.push(c.descripcion);
     if (c.categoria) subPartes.push(c.categoria);
     if (c.negocio) subPartes.push(c.negocio);
     const sub = subPartes.map(Utils.escapeHtml).join(" · ");
@@ -192,6 +234,8 @@ const ViewCuentaCorriente = (() => {
     const filas = [];
     if (c.registrado_por) filas.push(["Registrado por", Utils.escapeHtml(c.registrado_por)]);
     if (c.fecha_vencimiento) filas.push(["Vencimiento", Utils.escapeHtml(Utils.fechaLarga(c.fecha_vencimiento))]);
+    if (pagada && c.fecha_pago) filas.push(["Pagado el", Utils.escapeHtml(Utils.fechaLarga(c.fecha_pago))]);
+    if (pagada && c.origen_pago) filas.push(["Pagado con", Utils.escapeHtml(c.origen_pago)]);
 
     const tieneDetalle = filas.length > 0;
     const detalle = tieneDetalle
@@ -199,6 +243,25 @@ const ViewCuentaCorriente = (() => {
       : "";
 
     const checked = selectedIds.has(c.id) ? " checked" : "";
+
+    if (pagada) {
+      // Los pagados antes del 07/12/2026 no tienen fecha de pago guardada.
+      const pagoTxt = ["Pagado", c.fecha_pago ? Utils.fechaCorta(c.fecha_pago) : "", c.origen_pago || ""].filter(Boolean).join(" · ");
+      return `
+      <div class="card${tieneDetalle ? " card-clickable" : ""}">
+        <div class="card-row">
+          <div class="card-main">
+            <div class="card-title">${Utils.escapeHtml(nombreProveedor(c))}</div>
+            <div class="card-sub">${sub}${tieneDetalle ? ' <span class="card-info-icon">ⓘ</span>' : ""}</div>
+          </div>
+          <div class="card-meta">
+            <span class="card-hora">${Utils.formatMonto(c.monto)}</span>
+            <span class="badge badge-ok">${Utils.escapeHtml(pagoTxt)}</span>
+          </div>
+        </div>
+        ${detalle}
+      </div>`;
+    }
 
     return `
       <div class="card${tieneDetalle ? " card-clickable" : ""}">
@@ -232,21 +295,26 @@ const ViewCuentaCorriente = (() => {
     ultimaData = data;
     const itemsTodos = data.comprobantes || [];
     const proveedores = Array.from(new Set(itemsTodos.map(c => c.proveedor).filter(Boolean))).sort((a, b) => a.localeCompare(b, "es"));
+    const pagadas = estadoFiltro === "pagadas";
     let items = proveedorFiltro ? itemsTodos.filter(c => c.proveedor === proveedorFiltro) : itemsTodos;
     if (estadoFiltro === "vencidas") items = items.filter(esVencido);
     else if (estadoFiltro === "no_vencidas") items = items.filter(c => !esVencido(c));
+    items = items.filter(coincideBusqueda);
+    const totalFiltrado = Math.round(items.reduce((sum, c) => sum + (c.monto || 0), 0) * 100) / 100;
+    const hayFiltroLocal = !!(proveedorFiltro || busqueda.trim() || estadoFiltro === "vencidas" || estadoFiltro === "no_vencidas");
 
     const sinResultadosMsg = [
       proveedorFiltro ? "para este proveedor" : "",
-      estadoFiltro === "vencidas" ? "vencidas" : estadoFiltro === "no_vencidas" ? "no vencidas" : ""
+      estadoFiltro === "vencidas" ? "vencidas" : estadoFiltro === "no_vencidas" ? "no vencidas" : "",
+      busqueda.trim() ? `que coincidan con "${Utils.escapeHtml(busqueda.trim())}"` : ""
     ].filter(Boolean).join(" ");
     const contenido = items.length
       ? items.map(cardComprobante).join("")
-      : `<div class="empty-msg">Sin pagos pendientes en cuenta corriente en este período${sinResultadosMsg ? " " + sinResultadosMsg : ""}.</div>`;
+      : `<div class="empty-msg">${pagadas ? "Sin comprobantes de cuenta corriente pagados" : "Sin pagos pendientes en cuenta corriente"} en este período${sinResultadosMsg ? " " + sinResultadosMsg : ""}.</div>`;
 
     const seleccionActiva = itemsTodos.filter(c => selectedIds.has(c.id));
     const totalSeleccionado = seleccionActiva.reduce((sum, c) => sum + (c.monto || 0), 0);
-    const bulkBar = seleccionActiva.length
+    const bulkBar = !pagadas && seleccionActiva.length
       ? `
       <div class="card">
         <div class="card-title">${seleccionActiva.length} comprobante${seleccionActiva.length === 1 ? "" : "s"} seleccionado${seleccionActiva.length === 1 ? "" : "s"} · ${Utils.formatMonto(totalSeleccionado)}</div>
@@ -263,10 +331,10 @@ const ViewCuentaCorriente = (() => {
 
     elContent().innerHTML = `
       <div class="horas-periodo">
-        Período: <strong>${Utils.fechaLarga(data.desde)}</strong> → <strong>${Utils.fechaLarga(data.hasta)}</strong>
+        ${pagadas ? "Pagados entre" : "Período:"} <strong>${Utils.fechaLarga(data.desde)}</strong> → <strong>${Utils.fechaLarga(data.hasta)}</strong>
         <button type="button" id="cc-btn-rango" class="btn-link">Cambiar rango</button>
         <button type="button" id="cc-btn-proveedor" class="btn-link">Proveedor${proveedorFiltro ? `: ${Utils.escapeHtml(proveedorFiltro)}` : ""}</button>
-        <button type="button" id="cc-btn-estado" class="btn-link">Estado${estadoFiltro ? `: ${estadoFiltro === "vencidas" ? "Vencidas" : "No vencidas"}` : ""}</button>
+        <button type="button" id="cc-btn-estado" class="btn-link">Estado${estadoFiltro ? `: ${ESTADOS[estadoFiltro]}` : ""}</button>
       </div>
       <div id="cc-rango-form" class="card-walkin-form" hidden>
         <input type="date" id="cc-input-desde" class="input-fecha" value="${data.desde}">
@@ -284,14 +352,19 @@ const ViewCuentaCorriente = (() => {
       </div>
       <div id="cc-estado-form" class="card-walkin-form" hidden>
         <select id="cc-select-estado" class="select-unidad">
-          <option value="">Todas</option>
+          <option value="">Todas las pendientes</option>
           <option value="vencidas"${estadoFiltro === "vencidas" ? " selected" : ""}>Vencidas</option>
           <option value="no_vencidas"${estadoFiltro === "no_vencidas" ? " selected" : ""}>No vencidas</option>
+          <option value="pagadas"${pagadas ? " selected" : ""}>Pagadas</option>
         </select>
         ${estadoFiltro ? `<button type="button" id="cc-btn-estado-reset" class="btn-link">Quitar filtro</button>` : ""}
       </div>
 
-      <div class="section-title">Total pendiente: ${Utils.formatMonto(data.total_pendiente)}</div>
+      <div class="cc-buscar">
+        <input type="search" id="cc-input-buscar" class="input-fecha" placeholder="Buscar proveedor, descripción, categoría o monto" value="${Utils.escapeHtml(busqueda)}" autocomplete="off">
+      </div>
+
+      <div class="section-title">${pagadas ? "Total pagado" : "Total pendiente"}: ${Utils.formatMonto(pagadas ? data.total_pagado : data.total_pendiente)}${hayFiltroLocal ? ` · filtrado: ${Utils.formatMonto(totalFiltrado)} (${items.length})` : ""}</div>
       ${bulkBar}
       ${contenido}
     `;
@@ -302,7 +375,8 @@ const ViewCuentaCorriente = (() => {
     elEstado().textContent = "Cargando…";
     elEstado().classList.remove("error");
     try {
-      const data = await Api.cuentaCorriente(rangoOverride);
+      const params = Object.assign({}, rangoOverride || {}, estadoFiltro === "pagadas" ? { estado: "pagados" } : {});
+      const data = await Api.cuentaCorriente(params);
       elEstado().textContent = "";
       renderContent(data);
     } catch (err) {
