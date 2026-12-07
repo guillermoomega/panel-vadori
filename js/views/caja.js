@@ -135,6 +135,12 @@ const ViewCaja = (() => {
       : `<div class="empty-msg" style="padding:0 0 4px;">No hay caja anterior en los 15 días previos para comparar.</div>`}`;
   }
 
+  // Tarjeta y QR van juntos (2026-12-07): se confunden al cobrar/contar, así que se concilian como un solo medio.
+  function sumaNull(a, b) {
+    if ((a === null || a === undefined) && (b === null || b === undefined)) return null;
+    return Math.round(((a || 0) + (b || 0)) * 100) / 100;
+  }
+
   function filaMedioPago(nombre, fuente, usado, diferencia) {
     return `
       <div class="card-row">
@@ -343,9 +349,10 @@ const ViewCaja = (() => {
 
           <div class="card-detail-label">Conciliación por medio de pago</div>
           ${filaMedioPago("Efectivo", r.total_fuente_efectivo, r.total_usado_efectivo, r.diferencia_efectivo)}
-          ${filaMedioPago("Tarjeta", r.total_fuente_tarjeta, r.total_usado_tarjeta, r.diferencia_tarjeta)}
+          ${r.qr_en_ticket
+            ? filaMedioPago("Tarjeta + QR", sumaNull(r.total_fuente_tarjeta, r.total_fuente_qr), sumaNull(r.total_usado_tarjeta, r.total_usado_qr), sumaNull(r.diferencia_tarjeta, r.diferencia_qr))
+            : filaMedioPago("Tarjeta", r.total_fuente_tarjeta, r.total_usado_tarjeta, r.diferencia_tarjeta)}
           ${filaMedioPago("Transferencia", r.total_fuente_transferencia, r.total_usado_transferencia, r.diferencia_transferencia)}
-          ${r.qr_en_ticket ? filaMedioPago("QR", r.total_fuente_qr, r.total_usado_qr, r.diferencia_qr) : ""}
           ${filaTransferenciasMP(r)}
           <div class="card-row"><div class="card-sub">Total</div><div>Diferencia ${valDif(diferenciaCajaTotal)}</div></div>
           <div class="card-help-text">Diferencia positiva = sobra; negativa = falta.</div>
