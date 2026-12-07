@@ -394,6 +394,22 @@ body {
   opacity: 0.5;
 }
 
+.persona-toggle { flex: 1; min-width: 0; }
+
+.tramos-lista { display: flex; flex-direction: column; gap: 6px; }
+
+.tramo-row {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 2px 10px;
+  align-items: baseline;
+  font-variant-numeric: tabular-nums;
+}
+.tramo-dia { color: var(--text-muted); text-transform: capitalize; }
+.tramo-horas { font-weight: 600; text-align: right; }
+.tramo-extras { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.tramo-tarifa { color: var(--text-muted); font-size: 0.8rem; }
+
 .tiles-grid {
   display: grid;
   grid-template-columns: repeat(2, 1fr);

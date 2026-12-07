@@ -21,6 +21,7 @@ const ViewHoras = (() => {
 
   let excluidos = new Set(); // nombres excluidos del pago; se reinicia en cada carga de datos
   let filtroArea = ""; // "" = todas; se reinicia en cada carga de datos
+  let detalleAbierto = new Set(); // nombres con el detalle de tramos desplegado
 
   function formatFechaHora(iso) {
     const d = new Date(iso);
@@ -117,6 +118,13 @@ const ViewHoras = (() => {
       const btnCancelarEdit = ev.target.closest(".btn-cancelar-fichaje");
       if (btnCancelarEdit) {
         editandoId = null;
+        rerenderContent();
+        return;
+      }
+      const cabecera = ev.target.closest(".persona-toggle");
+      if (cabecera) {
+        const nombre = cabecera.dataset.nombre;
+        if (detalleAbierto.has(nombre)) detalleAbierto.delete(nombre); else detalleAbierto.add(nombre);
         rerenderContent();
         return;
       }
@@ -401,8 +409,10 @@ Las horas pagadas dejan de aparecer en el panel.`);
     const tz = "America/Argentina/Buenos_Aires";
     const fechaCorta = (iso) => new Date(iso).toLocaleDateString("es-AR", { day: "2-digit", month: "2-digit", year: "numeric", timeZone: tz });
     const fechaPago = fechaCorta(ultimoPago.fecha);
-    // El período termina a las 08:00 del día "hasta": el último día trabajado es el anterior
-    const periodo = `${fechaCorta(ultimoPago.desde)} al ${fechaCorta(new Date(new Date(ultimoPago.hasta).getTime() - 864e5).toISOString())}`;
+    // Desde 2026-12-07 el período termina a las 23:00 del día "hasta" (antes, 08:00 del día siguiente al último trabajado)
+    const hastaD = new Date(ultimoPago.hasta);
+    const finUltimoDia = hastaD.toLocaleTimeString("en-GB", { hour: "2-digit", timeZone: tz }) === "08" ? new Date(hastaD.getTime() - 864e5) : hastaD;
+    const periodo = `${fechaCorta(ultimoPago.desde)} al ${fechaCorta(finUltimoDia.toISOString())}`;
     const area = ultimoPago.area === "Salon" ? "Salón" : (ultimoPago.area || ""); // solo en la barra de pantalla
     const e = Utils.escapeHtml;
     const recibo = (p, i) => {
@@ -455,21 +465,53 @@ Las horas pagadas dejan de aparecer en el panel.`);
     w.document.close();
   }
 
+  // Un tramo de más de 16 h casi siempre es una Salida u Entrada que falta: se marca para revisar antes de pagar
+  const TRAMO_LARGO_H = 16;
+
+  function filaTramo(t, tarifaDistinta) {
+    const tz = "America/Argentina/Buenos_Aires";
+    const dia = new Date(t.entrada).toLocaleDateString("es-AR", { weekday: "short", day: "2-digit", month: "2-digit", timeZone: tz });
+    const mismoDia = isoAFechaInput(t.entrada) === isoAFechaInput(t.salida);
+    const salidaTxt = mismoDia ? isoAHoraInput(t.salida) : `${new Date(t.salida).toLocaleDateString("es-AR", { day: "2-digit", month: "2-digit", timeZone: tz })} ${isoAHoraInput(t.salida)}`;
+    const extras = [
+      t.jornal ? `<span class="badge badge-neutral">${Utils.escapeHtml(t.jornal)}</span>` : "",
+      tarifaDistinta && t.tarifa ? `<span class="tramo-tarifa">${Utils.formatMonto(t.tarifa)}/h</span>` : "",
+      t.horas > TRAMO_LARGO_H ? `<span class="badge badge-warn">Revisar: falta un fichaje</span>` : ""
+    ].filter(Boolean).join(" ");
+    return `
+      <div class="tramo-row">
+        <span class="tramo-dia">${Utils.escapeHtml(dia)}</span>
+        <span class="tramo-horario">${isoAHoraInput(t.entrada)} → ${salidaTxt}</span>
+        <span class="tramo-horas">${t.horas_texto}</span>
+        ${extras ? `<div class="tramo-extras">${extras}</div>` : ""}
+      </div>`;
+  }
+
   function cardPersona(p) {
     const incluido = !excluidos.has(p.nombre);
+    const abierto = detalleAbierto.has(p.nombre);
+    const tramos = p.tramos || [];
+    const tarifaDistinta = new Set(tramos.map(t => t.tarifa)).size > 1;
+    const hayLargo = tramos.some(t => t.horas > TRAMO_LARGO_H);
     const montoTxt = p.sin_tarifa
       ? `<span class="badge badge-warn">Sin tarifa</span>`
       : `<span class="card-hora">${Utils.formatMonto(p.monto)}</span>`;
+    const detalle = abierto && tramos.length
+      ? `<div class="card-detail tramos-lista">${tramos.map(t => filaTramo(t, tarifaDistinta)).join("")}</div>`
+      : "";
     return `
-      <div class="card card-row${incluido ? "" : " card-persona-excluida"}">
-        <label class="chk-pagar-label" title="Sumar al pago">
-          <input type="checkbox" class="chk-incluir-persona" data-nombre="${Utils.escapeHtml(p.nombre)}" ${incluido ? "checked" : ""}>
-        </label>
-        <div class="card-main">
-          <div class="card-title">${Utils.escapeHtml(p.nombre)}</div>
-          <div class="card-sub">${p.horas_texto}${p.area ? ` · ${Utils.escapeHtml(p.area)}` : ""}</div>
+      <div class="card${incluido ? "" : " card-persona-excluida"}">
+        <div class="card-row">
+          <label class="chk-pagar-label" title="Sumar al pago">
+            <input type="checkbox" class="chk-incluir-persona" data-nombre="${Utils.escapeHtml(p.nombre)}" ${incluido ? "checked" : ""}>
+          </label>
+          <div class="card-main persona-toggle card-clickable" data-nombre="${Utils.escapeHtml(p.nombre)}" title="Ver detalle de horas">
+            <div class="card-title">${Utils.escapeHtml(p.nombre)} <span class="card-info-icon">${abierto ? "▾" : "▸"}</span></div>
+            <div class="card-sub">${p.horas_texto}${p.area ? ` · ${Utils.escapeHtml(p.area)}` : ""}${hayLargo ? ` <span class="badge badge-warn">Revisar</span>` : ""}</div>
+          </div>
+          <div class="card-meta">${montoTxt}</div>
         </div>
-        <div class="card-meta">${montoTxt}</div>
+        ${detalle}
       </div>`;
   }
 
@@ -635,6 +677,7 @@ Las horas pagadas dejan de aparecer en el panel.`);
       elEstado().textContent = "";
       excluidos = new Set();
       filtroArea = "";
+      detalleAbierto = new Set();
       renderContent(data);
     } catch (err) {
       elEstado().textContent = err.message;
