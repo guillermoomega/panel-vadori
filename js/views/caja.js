@@ -181,18 +181,12 @@ const ViewCaja = (() => {
     return `<span class="badge ${clase}">${difTxt}: diferencia ${Utils.formatMonto(diff)}</span>`;
   }
 
-  // Arqueos con línea QR propia: tarjeta del lote vs. tarjeta contada y QR del lote vs. QR contado,
-  // ambos descontando las propinas (vouchers que llegan junto al cierre de lote).
+  // Tarjeta y QR van juntos (2026-12-07): el total del lote, descontando las propinas (vouchers que
+  // llegan junto al cierre de lote), contra tarjeta + QR del arqueo.
   function badgeTerminalVsUsado(r) {
     if (r.terminal_total === null || r.terminal_total === undefined) return "";
-    if (!r.qr_en_ticket) {
-      return badgeNivel(r.diferencia_terminal_vs_usado, "Cierre de lote registrado, sin tarjeta contada para comparar",
-        "Cierre de lote coincide con la tarjeta contada", "Cierre de lote vs. tarjeta contada");
-    }
-    return badgeNivel(r.diferencia_terminal_vs_usado, "Cierre de lote sin tarjeta para comparar",
-        "Tarjeta del lote coincide con el arqueo", "Tarjeta del lote vs. arqueo")
-      + badgeNivel(r.diferencia_qr_terminal_vs_usado, "Cierre de lote sin QR para comparar",
-        "QR del lote coincide con el arqueo", "QR del lote vs. arqueo");
+    return badgeNivel(r.diferencia_terminal_vs_usado, "Cierre de lote registrado, sin tarjeta + QR del arqueo para comparar",
+      "Cierre de lote coincide con tarjeta + QR del arqueo", "Cierre de lote vs. tarjeta + QR del arqueo");
   }
 
   // Cierre de Lote de la terminal bancaria: fuente externa distinta tanto del ticket de Arqueo
@@ -202,32 +196,22 @@ const ViewCaja = (() => {
   // de Lote llama "transferencia" es en realidad lo cobrado por QR en la terminal — se muestra
   // como "QR" (antes decía "Transferencia/QR", cambiado a pedido del usuario 2026-10-12 para no
   // confundirla con las Transferencias MercadoPago, que son un ingreso aparte).
-  // Desde 2026-11-08 el arqueo trae la línea QR propia (qr_en_ticket): tarjeta y QR del lote se
-  // comparan cada uno contra su línea del arqueo, descontando las propinas de los vouchers.
+  // Desde 2026-11-08 el arqueo trae la línea QR propia (qr_en_ticket). Desde 2026-12-07 tarjeta y QR
+  // del lote no se separan (se confundían al leer el ticket): un solo total contra tarjeta + QR del arqueo.
   function terminalHtml(r) {
     const sinDatos = r.terminal_transferencia === null && r.terminal_tarjeta === null && r.terminal_total === null;
     if (sinDatos) return "";
     const propinas = (r.propinas || []).map(p => `
       <div class="card-row" style="padding-left:16px;">
-        <div class="card-sub">↳ ${p.hora ? Utils.escapeHtml(String(p.hora).slice(0, 5)) : "—"} · ${p.medio === "qr" ? "QR" : "Tarjeta"}</div>
+        <div class="card-sub">↳ ${p.hora ? Utils.escapeHtml(String(p.hora).slice(0, 5)) : "—"}</div>
         <div class="card-sub">${val(p.monto)}</div>
       </div>`).join("");
     const filaPropinas = (r.propinas_tarjeta || r.propinas_qr) ? `
-      <div class="card-row"><div class="card-sub">Propinas (vouchers)</div><div>Tarjeta ${val(r.propinas_tarjeta || 0)} · QR ${val(r.propinas_qr || 0)}</div></div>${propinas}` : "";
-    if (!r.qr_en_ticket) {
-      return `
-      <div class="card-detail-label">Cierre de lote (terminal bancaria)</div>
-      <div class="card-row"><div class="card-sub">QR</div><div>${val(r.terminal_transferencia)}</div></div>
-      <div class="card-row"><div class="card-sub">Tarjeta</div><div>${val(r.terminal_tarjeta)}</div></div>
-      ${filaPropinas}
-      <div class="card-row"><div class="card-sub">Total</div><div>${val(r.terminal_total)} · Dif vs. contado ${valDif(r.diferencia_terminal_vs_usado)}</div></div>`;
-    }
+      <div class="card-row"><div class="card-sub">Propinas (vouchers)</div><div>${val((r.propinas_tarjeta || 0) + (r.propinas_qr || 0))}</div></div>${propinas}` : "";
     return `
       <div class="card-detail-label">Cierre de lote (terminal bancaria)</div>
-      <div class="card-row"><div class="card-sub">Tarjeta</div><div>${val(r.terminal_tarjeta)} · Dif vs. arqueo ${valDif(r.diferencia_terminal_vs_usado)}</div></div>
-      <div class="card-row"><div class="card-sub">QR</div><div>${val(r.terminal_transferencia)} · Dif vs. arqueo ${valDif(r.diferencia_qr_terminal_vs_usado)}</div></div>
       ${filaPropinas}
-      <div class="card-row"><div class="card-sub">Total</div><div>${val(r.terminal_total)}</div></div>`;
+      <div class="card-row"><div class="card-sub">Tarjeta + QR</div><div>${val(r.terminal_total)} · Dif vs. arqueo ${valDif(r.diferencia_terminal_vs_usado)}</div></div>`;
   }
 
   // Sueldos pagados desde el panel: una sub-fila por persona (nombre y monto).
