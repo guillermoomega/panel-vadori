@@ -16,6 +16,8 @@ const ViewConfigTarifas = (() => {
           pattern: "[A-Za-z0-9]+(-[A-Za-z0-9]+)*", title: "Solo letras, números y guiones. Ej: SAB-GOURMET" },
         { name: "tipo", label: "Tipo", type: "select", required: true, opciones: ["Voucher", "Alojamiento", "Adicional", "Menu"] },
         { name: "Estado", label: "Estado", type: "select", required: true, opciones: ["Activo", "Inactivo"], default: "Activo" },
+        // Tilde "web" de Tarifas: el paquete aparece en las páginas (api_tarifas_web)
+        { name: "web", label: "Aparece en la web", type: "checkbox", default: false },
         { name: "Suite", label: "Precio Suite Premium", type: "number", step: "0.01" },
         { name: "Cuarto", label: "Precio Suite Estándar", type: "number", step: "0.01" },
         { name: "Restaurante", label: "Precio Restaurante", type: "number", step: "0.01" },
@@ -227,8 +229,8 @@ const ViewConfigTarifas = (() => {
     if (item.Suite !== undefined) precios.push(`Suite Premium ${Utils.formatMonto(item.Suite)}`);
     if (item.Cuarto !== undefined) precios.push(`Suite Estándar ${Utils.formatMonto(item.Cuarto)}`);
     return {
-      titulo: `${item.Pack || "(sin nombre)"}${item.tipo ? " · " + item.tipo : ""}`,
-      sub: `${item.Codigo ? "Código " + item.Codigo + " · " : "Sin código · "}${item.Estado || "-"}${precios.length ? " · " + precios.join(" · ") : ""}`
+      titulo: `${item.Pack || "(sin nombre)"}${item.tipo ? " · " + item.tipo : ""}${item.web ? " · web" : ""}`,
+      sub: `${item.Codigo ? "Código " + item.Codigo + " · " : "Sin código · "}${item.Estado || "-"}${item.web ? " · en la web" : " · no aparece en la web"}${precios.length ? " · " + precios.join(" · ") : ""}`
     };
   }
 
