@@ -9,12 +9,13 @@ const ViewConfigFeriados = (() => {
     {
       key: "feriados",
       titulo: "Feriados y vísperas",
-      ayuda: "Suites: el día anterior a un feriado se cobra como sábado y el feriado como domingo, sin cargar nada más (alcanza con cargar el Feriado). \"Día que imita\" solo hace falta si ese día debe comportarse distinto a esa regla. Restaurante: un feriado atiende de 12 a 16; las vísperas no cambian su horario.",
+      ayuda: "Suites: el día anterior a un feriado se cobra como sábado y el feriado como domingo, sin cargar nada más (alcanza con cargar el Feriado). \"Día que imita\" solo hace falta si ese día debe comportarse distinto a esa regla. Restaurante: un feriado atiende de 12 a 16, salvo que cargues otro \"Horario del restaurante\" (ej. 20:30-23:30 para abrir solo a la cena); las vísperas no cambian su horario.",
       tipos: ["Feriado", "Vispera"],
       campos: [
         { name: "Fecha", label: "Fecha", type: "date", required: true },
         { name: "Tipo", label: "Tipo", type: "select", required: true, opciones: ["Feriado", "Vispera"] },
         { name: "Dia_que_imita", label: "Día que imita (opcional, solo si es distinto al automático)", type: "select", opciones: DIAS },
+        { name: "Horario_resto", label: "Horario del restaurante (solo feriados; vacío = 12:00-16:00)", type: "text", placeholder: "Ej: 20:30-23:30", pattern: "[0-9]{1,2}:[0-9]{2} ?- ?[0-9]{1,2}:[0-9]{2}( ?, ?[0-9]{1,2}:[0-9]{2} ?- ?[0-9]{1,2}:[0-9]{2})*", title: "Formato HH:MM-HH:MM; varios rangos separados por coma (ej. 12:00-16:00, 20:30-23:30)" },
         { name: "Descripcion", label: "Descripción (opcional)", type: "text", placeholder: "Ej: Día de la Soberanía" }
       ]
     },
@@ -126,6 +127,7 @@ const ViewConfigFeriados = (() => {
         <label for="${id}">${campo.label}${campo.required ? " *" : ""}</label>
         <input type="${campo.type}" id="${id}" name="${campo.name}"
           ${campo.step ? `step="${campo.step}"` : ""} ${placeholder}
+          ${campo.pattern ? `pattern="${Utils.escapeHtml(campo.pattern)}" title="${Utils.escapeHtml(campo.title || "")}"` : ""}
           value="${val}" ${campo.required ? "required" : ""}>
       </div>`;
   }
@@ -149,6 +151,7 @@ const ViewConfigFeriados = (() => {
     if (bloque === "feriados") {
       const partes = [item.Tipo === "Vispera" ? "Víspera" : (item.Tipo || "-")];
       if (item.Dia_que_imita) partes.push(`imita ${item.Dia_que_imita}`);
+      if (item.Horario_resto) partes.push(`restaurante ${item.Horario_resto}`);
       if (item.Descripcion) partes.push(item.Descripcion);
       return { titulo: fechaConAnio(item.Fecha), sub: partes.join(" · ") };
     }
