@@ -548,6 +548,12 @@ body {
   margin-top: 4px;
 }
 
+.unidad-cambio {
+  font-size: 0.72rem;
+  color: var(--text-muted);
+  margin-top: 4px;
+}
+
 .card-estado {
   display: flex;
   gap: 8px;

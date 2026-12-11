@@ -51,6 +51,16 @@ const ViewLimpieza = (() => {
     return partes.length ? `<div class="unidad-mov">${partes.join("<br>")}</div>` : "";
   }
 
+  // Último cambio de estado: quién (Suites.Estado_por) y cuándo (Suites.Estado_fecha)
+  function ultimoCambio(u) {
+    if (!u.estado_por && !u.estado_fecha) return "";
+    const fecha = u.estado_fecha
+      ? new Date(u.estado_fecha).toLocaleString("es-AR", { timeZone: "America/Argentina/Cordoba", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false })
+      : "";
+    const texto = [u.estado_por, fecha].filter(Boolean).join(" · ");
+    return `<div class="unidad-cambio">Último cambio: ${Utils.escapeHtml(texto)}</div>`;
+  }
+
   function cardUnidad(u) {
     return `
       <div class="unidad-card ${Utils.claseCardLimpieza(u.estado)}">
@@ -58,6 +68,7 @@ const ViewLimpieza = (() => {
           <div class="unidad-nombre">${Utils.escapeHtml(u.nombre || "\u2014")} ${iconoTermo(u)}</div>
           <div class="unidad-tipo">${Utils.escapeHtml(Utils.tipoUnidadLabel(u.tipo) || "")}</div>
           ${movimientosHoy(u)}
+          ${ultimoCambio(u)}
         </div>
         <span class="badge ${Utils.badgeClaseLimpieza(u.estado)}">${Utils.escapeHtml(textoEstado(u))}</span>
         <div class="card-estado">
