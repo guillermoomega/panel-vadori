@@ -47,6 +47,21 @@ const Api = (() => {
     }
   }
 
+  // Email con el que se entró al panel (Cloudflare Access), para registrar quién hizo un cambio.
+  // Si no se puede saber devuelve null y el cambio se hace igual.
+  let email = null;
+  async function emailPanel() {
+    if (email) return email;
+    try {
+      const res = await fetch("/cdn-cgi/access/get-identity", { credentials: "include" });
+      const data = res.ok ? await res.json() : null;
+      if (data && data.email) email = String(data.email).trim().toLowerCase();
+    } catch (err) {
+      // sin identidad: el workflow registra "sin usuario"
+    }
+    return email;
+  }
+
   async function post(path, body = {}) { return write("POST", path, body); }
   async function patch(path, body = {}) { return write("PATCH", path, body); }
   async function del(path, body = {}) { return write("DELETE", path, body); }
@@ -56,7 +71,7 @@ const Api = (() => {
     hoy: () => get("/hoy"),
     limpieza: () => get("/limpieza"),
     asignar: (reserva_id, unidad_id) => post("/asignar", { reserva_id, unidad_id }),
-    cambiarEstadoUnidad: (unidad_id, estado) => post("/estado-suite", { unidad_id, estado }),
+    cambiarEstadoUnidad: async (unidad_id, estado) => post("/estado-suite", { unidad_id, estado, email: await emailPanel() }),
     pagar: (reserva_id) => post("/pagar", { reserva_id }),
     recibirMesa: (reserva_id) => post("/recibir", { reserva_id }),
     walkin: (turno, adultos, ninios) => post("/walkin", { turno, adultos, ninios }),
