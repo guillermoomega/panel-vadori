@@ -32,7 +32,7 @@ const ViewConfigFeriados = (() => {
         { name: "Precio", label: "Precio (web)", type: "text", placeholder: "Ej: $35000" },
         { name: "seña", label: "Seña por persona", type: "number", step: "1" },
         { name: "Publicar_web", label: "Publicar en la web", type: "checkbox", default: false },
-        { name: "Imagen", label: "Imagen (URL)", type: "text", placeholder: "https://granvadori.com.ar/img/eventos/..." },
+        { name: "Imagen", label: "Imágenes (una URL por renglón; la primera es la portada, con más de una se arma un carrusel)", type: "urls", placeholder: "https://granvadori.com.ar/img/eventos/..." },
         { name: "Descripcion", label: "Descripción", type: "textarea" }
       ]
     }
@@ -44,6 +44,7 @@ const ViewConfigFeriados = (() => {
   let soloProximos = true;
 
   const bloqueConfig = key => BLOQUES.find(b => b.key === key);
+  const separarUrls = s => String(s).split(/[\s,]+/).filter(Boolean);
   const hoyARG = () => new Date(Date.now() - 3 * 60 * 60 * 1000).toISOString().slice(0, 10);
 
   function attachListeners() {
@@ -113,9 +114,11 @@ const ViewConfigFeriados = (() => {
           </select>
         </div>`;
     }
-    const val = valor !== undefined && valor !== null ? Utils.escapeHtml(valor) : "";
+    // urls: en Airtable van separadas por coma; en el formulario, una por renglón
+    const crudo = valor !== undefined && valor !== null ? String(valor) : "";
+    const val = Utils.escapeHtml(campo.type === "urls" ? separarUrls(crudo).join("\n") : crudo);
     const placeholder = campo.placeholder ? `placeholder="${Utils.escapeHtml(campo.placeholder)}"` : "";
-    if (campo.type === "textarea") {
+    if (campo.type === "textarea" || campo.type === "urls") {
       return `
         <div class="form-field form-field-wide">
           <label for="${id}">${campo.label}</label>
@@ -160,6 +163,8 @@ const ViewConfigFeriados = (() => {
     if (item.Precio) partes.push(item.Precio);
     if (item["seña"]) partes.push(`seña ${Utils.formatMonto(item["seña"])}`);
     partes.push(item.Publicar_web ? "en la web" : "no publicado");
+    const fotos = separarUrls(item.Imagen || "").length;
+    if (fotos > 1) partes.push(`${fotos} fotos`);
     return {
       titulo: `${fechaConAnio(item.Fecha)}${item.Titulo ? " · " + item.Titulo : ""}`,
       sub: partes.join(" · ")
@@ -263,6 +268,8 @@ const ViewConfigFeriados = (() => {
       if (c.type === "number") {
         const n = Number(v);
         if (!Number.isNaN(n)) out[c.name] = n;
+      } else if (c.type === "urls") {
+        out[c.name] = separarUrls(v).join(", ");
       } else {
         out[c.name] = v;
       }
