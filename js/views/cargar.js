@@ -26,7 +26,7 @@ const ViewCargar = (() => {
 
   // Gastos cargados en los últimos 7 días, para corregir lo que se leyó mal
   const CATEGORIAS = ["insumos cocina", "insumos suites", "bebidas", "limpieza", "mantenimiento", "servicios", "sueldos cocina", "sueldos salon", "otros"];
-  const MEDIOS = { gv: "Caja GV", go: "Caja GO", cc: "Cuenta corriente" };
+  const MEDIOS = { gv: "Caja GV", go: "Caja GO", mp: "Caja MP", cc: "Cuenta corriente" };
 
   // Monto escrito a mano: "161.974", "161,974", "$ 161.974,50" o "1234.5". Un separador seguido
   // de grupos de exactamente 3 dígitos es de miles; si están los dos, el último es el decimal.
@@ -283,6 +283,7 @@ const ViewCargar = (() => {
           <option value=""></option>
           <option value="gv">Caja GV</option>
           <option value="go">Caja GO</option>
+          <option value="mp">Caja MP</option>
           <option value="cc">Cuenta corriente (a pagar)</option>
         </select>
       </div>

@@ -285,6 +285,7 @@ const ViewCuentaCorriente = (() => {
             <option value="">Elegir caja…</option>
             <option value="Caja GV">Caja GV</option>
             <option value="Caja GO">Caja GO</option>
+            <option value="Caja MP">Caja MP</option>
           </select>
           <button type="button" class="btn-asignar btn-marcar-pagado" data-id="${Utils.escapeHtml(c.id)}">Marcar como pagado</button>
         </div>
@@ -323,6 +324,7 @@ const ViewCuentaCorriente = (() => {
             <option value="">Elegir caja…</option>
             <option value="Caja GV">Caja GV</option>
             <option value="Caja GO">Caja GO</option>
+            <option value="Caja MP">Caja MP</option>
           </select>
           <button type="button" class="btn-asignar" id="cc-btn-pagar-seleccionados">Pagar seleccionados</button>
         </div>
