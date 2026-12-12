@@ -1,4 +1,4 @@
+// El panel llama a /api en su mismo dominio; el Worker de Cloudflare (worker/) agrega la clave de n8n.
 window.PANEL_CONFIG = {
-  apiBase: "https://n8ngv-n8n.snjbsa.easypanel.host/webhook/panel",
-  panelKey: "Q_bKD1uc4TRhYTGRBEndcps1SRLhREfw"
+  apiBase: "/api"
 };

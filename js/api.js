@@ -1,18 +1,26 @@
 const Api = (() => {
+  // Las llamadas van a /api del mismo dominio: el Worker de Cloudflare verifica el login,
+  // aplica el rol de Equipo y reenvía a n8n con la clave (el navegador no la conoce).
+  async function errorDeAcceso(res) {
+    if (res.status === 401) return new Error("Tu sesión venció. Recargá la página para volver a entrar.");
+    if (res.status !== 403) return null;
+    try {
+      const data = await res.json();
+      if (data && data.error) return new Error(data.error);
+    } catch (_) { /* sin cuerpo JSON */ }
+    return new Error("Acceso rechazado (403).");
+  }
+
   async function get(path, params = {}) {
-    const url = new URL(window.PANEL_CONFIG.apiBase + path);
+    const url = new URL(window.PANEL_CONFIG.apiBase + path, window.location.origin);
     Object.entries(params).forEach(([k, v]) => {
       if (v !== undefined && v !== null && v !== "") url.searchParams.set(k, v);
     });
 
-    const res = await fetch(url.toString(), {
-      method: "GET",
-      headers: { "X-Panel-Key": window.PANEL_CONFIG.panelKey }
-    });
+    const res = await fetch(url.toString(), { method: "GET", credentials: "include" });
 
-    if (res.status === 403) {
-      throw new Error("Acceso rechazado (403) — clave del panel inválida o faltante.");
-    }
+    const errAcceso = await errorDeAcceso(res);
+    if (errAcceso) throw errAcceso;
     if (!res.ok) {
       throw new Error(`Error del servidor (${res.status})`);
     }
@@ -22,16 +30,13 @@ const Api = (() => {
   async function write(method, path, body = {}) {
     const res = await fetch(window.PANEL_CONFIG.apiBase + path, {
       method,
-      headers: {
-        "X-Panel-Key": window.PANEL_CONFIG.panelKey,
-        "Content-Type": "application/json"
-      },
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body)
     });
 
-    if (res.status === 403) {
-      throw new Error("Acceso rechazado (403) — clave del panel inválida o faltante.");
-    }
+    const errAcceso = await errorDeAcceso(res);
+    if (errAcceso) throw errAcceso;
     if (!res.ok) {
       let mensaje = `Error del servidor (${res.status})`;
       try {
@@ -67,6 +72,7 @@ const Api = (() => {
   async function del(path, body = {}) { return write("DELETE", path, body); }
 
   return {
+    whoami: () => get("/whoami"),
     ocupacion: (desde, hasta) => get("/ocupacion", { desde, hasta }),
     hoy: () => get("/hoy"),
     limpieza: () => get("/limpieza"),

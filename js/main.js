@@ -28,6 +28,22 @@
     mas:                { area: "mas",            section: document.getElementById("view-mas"),              render: null,                       loaded: true }
   };
 
+  // Rol del usuario (Equipo.Rol, lo resuelve el Worker en /api/whoami). El Worker es quien
+  // bloquea de verdad; acá solo se ocultan las pestañas que el rol no puede usar.
+  const NIVEL = { Personal: 0, Encargado: 1, Administrador: 2 };
+  const NIVEL_SECCION = {
+    caja: 1, horas: 1, resumen: 1, "cuenta-corriente": 1, mpago: 1,
+    proveedores: 2, equipo: 2, feriados: 2, vouchers: 2, configuracion: 2
+  };
+  let nivel = NIVEL.Personal;
+  const permitida = seccion => (NIVEL_SECCION[seccion] || 0) <= nivel;
+
+  function aplicarRol() {
+    document.querySelectorAll(".area-tab-btn").forEach(btn => {
+      btn.hidden = !permitida(btn.dataset.seccion);
+    });
+  }
+
   let seccionActiva = null;
   const ultimaSeccion = {}; // area -> seccion, para volver a la última pestaña usada de cada área
 
@@ -52,12 +68,14 @@
     });
 
     localStorage.setItem("panel-vadori-area", area);
-    showSeccion(ultimaSeccion[area] || AREA_DEFAULT[area]);
+    const candidatas = [ultimaSeccion[area], AREA_DEFAULT[area]]
+      .concat(Object.keys(views).filter(s => views[s].area === area));
+    showSeccion(candidatas.find(s => s && views[s] && permitida(s)));
   }
 
   function showSeccion(seccion) {
     const view = views[seccion];
-    if (!view) return;
+    if (!view || !permitida(seccion)) return;
 
     seccionActiva = seccion;
     Object.entries(views).forEach(([key, v]) => {
@@ -88,7 +106,14 @@
 
   cargarUltimaSeccion();
   const areaGuardada = localStorage.getItem("panel-vadori-area");
-  showArea(AREA_DEFAULT.hasOwnProperty(areaGuardada) ? areaGuardada : "hoy");
+  // Si no se puede saber el rol queda Personal (lo más restringido)
+  Api.whoami()
+    .then(yo => { if (yo && NIVEL[yo.rol] !== undefined) nivel = NIVEL[yo.rol]; })
+    .catch(() => {})
+    .finally(() => {
+      aplicarRol();
+      showArea(AREA_DEFAULT.hasOwnProperty(areaGuardada) ? areaGuardada : "hoy");
+    });
 
   // Refresco automático liviano: al volver a foco la pestaña, recargar la sección activa.
   document.addEventListener("visibilitychange", () => {

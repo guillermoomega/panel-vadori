@@ -1,0 +1,16 @@
+name = "panel-vadori-api"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+workers_dev = false
+
+routes = [
+  { pattern = "panel.granvadori.com.ar/api/*", zone_name = "granvadori.com.ar" }
+]
+
+[vars]
+N8N_BASE = "https://n8ngv-n8n.snjbsa.easypanel.host/webhook/panel"
+ACCESS_TEAM = "https://green-rice-c89a.cloudflareaccess.com"
+ACCESS_AUD = "ca3b8c7dc040d683bac0090ef15bf8520ac98bc7f68faa9ad4b3add81987aa02"
+
+# Secreto (no va en este archivo): PANEL_KEY = valor de la credencial "Panel key" de n8n
+#   npx wrangler secret put PANEL_KEY
