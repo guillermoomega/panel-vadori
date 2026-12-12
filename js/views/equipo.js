@@ -3,7 +3,7 @@ const ViewEquipo = (() => {
   const elContent = () => document.getElementById("equipo-content");
 
   const AREAS = ["General", "Cocina", "Salon"];
-  const ROLES = ["Administrador", "Supervisor", "usuario"];
+  const ROLES = ["Administrador", "Encargado", "Personal"];
 
   let listenersAttached = false;
   let personas = [];
@@ -93,6 +93,20 @@ const ViewEquipo = (() => {
       <div class="form-field form-field-wide">
         <label>${label}</label>
         <div class="checkbox-group">${boxes}</div>
+      </div>`;
+  }
+
+  // Rol del panel: uno solo; vacío equivale a Personal
+  function campoRol(valor) {
+    const opts = ROLES.map(r =>
+      `<option value="${r}"${valor === r ? " selected" : ""}>${r}</option>`).join("");
+    return `
+      <div class="form-field">
+        <label>Rol en el panel</label>
+        <select name="Rol">
+          <option value=""${!valor ? " selected" : ""}>(sin rol = Personal)</option>
+          ${opts}
+        </select>
       </div>`;
   }
 
@@ -253,7 +267,7 @@ const ViewEquipo = (() => {
           ${campoSiNo("equipo-recibe-mensaje", "recibe_mensaje", "Recibe avisos del equipo", item ? item.recibe_mensaje : false)}
           ${campoSiNo("equipo-recibe-errores", "recibe_errores", "Recibe avisos de errores", item ? item.recibe_errores : false)}
           ${campoChecks("Area", "Áreas", AREAS, item ? item.Area : [])}
-          ${campoChecks("Rol", "Roles", ROLES, item ? item.Rol : [])}
+          ${campoRol(item ? item.Rol[0] : "")}
           <div class="form-aviso">El teléfono tiene que ser exactamente el número de WhatsApp de la persona, con +549 adelante (ej: +5493547123456): con él se identifica al fichar entrada y salida. El email es el mismo con el que la persona entra al panel: con él se sabe quién carga cada comprobante desde Administración → Cargar.${item ? " Si cambiás el nombre, los fichajes anteriores quedan con el nombre viejo y no se suman a esta persona en Horas." : ""}</div>
         </div>
         <div class="reserva-buscar-fila">
@@ -270,7 +284,7 @@ const ViewEquipo = (() => {
       Email: form.querySelector('[name="Email"]').value.trim().toLowerCase(),
       Categoria: form.querySelector('[name="Categoria"]').value,
       Area: [...form.querySelectorAll('[name="Area"]:checked')].map(i => i.value),
-      Rol: [...form.querySelectorAll('[name="Rol"]:checked')].map(i => i.value),
+      Rol: form.querySelector('[name="Rol"]').value,
       recibe_mensaje: form.querySelector('[name="recibe_mensaje"]').value === "true",
       recibe_errores: form.querySelector('[name="recibe_errores"]').value === "true"
     };
