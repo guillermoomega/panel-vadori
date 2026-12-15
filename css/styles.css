@@ -908,6 +908,18 @@ body {
 
 .reserva-edicion-banner[hidden] { display: none; }
 
+/* Estadía a medida: menús + cotización automática (panel/cotizar) */
+.reserva-medida[hidden] { display: none; }
+.reserva-cotizacion {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 10px 12px;
+  font-size: 0.92em;
+  line-height: 1.45;
+}
+.reserva-cotizacion.error { color: var(--danger, #c0392b); }
+.reserva-cotizacion ul { margin: 4px 0; padding-left: 18px; }
+
 .reserva-multiple {
   margin-top: 14px;
 }

@@ -14,6 +14,11 @@ const ViewReservaCrear = (() => {
   let unidadIdAnterior = null;
   let paqueteActual = null;
 
+  // Estadía a medida: opción del selector de paquetes que se cotiza con panel/cotizar (mismo armador que el agente).
+  const MEDIDA = "A-MEDIDA";
+  let cotizacion = null; // última respuesta del cotizador, con la clave de los datos con que se pidió
+  let cotizacionSeq = 0;
+
   function attachListeners() {
     if (listenersAttached) return;
     listenersAttached = true;
@@ -52,9 +57,19 @@ const ViewReservaCrear = (() => {
         actualizarOpcionesCama();
         actualizarOpcionesPaquete();
         completarCostoDesdePaquete();
+        actualizarMedida();
       }
       if (ev.target.id === "reserva-paquete") {
         completarCostoDesdePaquete();
+        actualizarMedida();
+      }
+      if (["reserva-checkout", "reserva-menus"].includes(ev.target.id)) {
+        actualizarMedida();
+      }
+      // Con 3 adultos en suite el costo de la estadía a medida es el de 3ra persona.
+      if (ev.target.id === "reserva-adultos" && esMedidaSel()) {
+        completarCostoDesdeCotizacion();
+        renderCotizacion();
       }
       if (ev.target.id === "reserva-buscar-salida" && resultadosBusqueda.length) {
         renderResultados();
@@ -63,6 +78,7 @@ const ViewReservaCrear = (() => {
       if (ev.target.id === "reserva-checkin") {
         actualizarOpcionesPaquete();
         if (!modoEdicion) completarCostoDesdePaquete();
+        actualizarMedida();
       }
     });
 
@@ -153,8 +169,11 @@ const ViewReservaCrear = (() => {
     });
     const actual = paqueteActual ? opciones.find(o => o.nombre === paqueteActual) : null;
     if (paqueteActual && !actual) {
-      opciones.unshift({ valor: paqueteActual, nombre: paqueteActual, etiqueta: `${paqueteActual} (inactivo)` });
+      // Una estadía a medida ya guardada se conserva tal cual; para recotizarla se elige "Estadía a medida" de nuevo.
+      const sufijo = /^Estadía a medida/.test(paqueteActual) ? "(actual)" : "(inactivo)";
+      opciones.unshift({ valor: paqueteActual, nombre: paqueteActual, etiqueta: `${paqueteActual} ${sufijo}` });
     }
+    opciones.push({ valor: MEDIDA, nombre: MEDIDA, etiqueta: "Estadía a medida (cotizar noches y menús)" });
     const valorPrevio = paqueteSel.value || (actual ? actual.valor : paqueteActual) || "";
     paqueteSel.innerHTML = `<option value="" disabled selected>Elegí un paquete…</option>` +
       opciones.map(o => `<option value="${Utils.escapeHtml(o.valor)}">${Utils.escapeHtml(o.etiqueta)}</option>`).join("");
@@ -181,6 +200,77 @@ const ViewReservaCrear = (() => {
     if (!p) return;
     const precio = precioPaquete(p, tipoSel.value, temporadaIngreso());
     if (precio) costoInput.value = precio;
+  }
+
+  function esMedidaSel() {
+    const sel = document.getElementById("reserva-paquete");
+    return !!sel && sel.value === MEDIDA;
+  }
+
+  function datosMedida() {
+    const val = (id) => (document.getElementById(id) || {}).value || "";
+    const menus = parseInt(val("reserva-menus"), 10);
+    return { tipo: val("reserva-tipo-unidad"), checkin: val("reserva-checkin"), checkout: val("reserva-checkout"), menus: Number.isFinite(menus) ? menus : 0 };
+  }
+
+  const claveMedida = (d) => [d.tipo, d.checkin, d.checkout, d.menus].join("|");
+
+  // Muestra u oculta el bloque de estadía a medida y, si está elegida, la recotiza con los datos actuales.
+  function actualizarMedida() {
+    const bloque = document.getElementById("reserva-medida");
+    if (!bloque) return;
+    bloque.hidden = !esMedidaSel();
+    if (bloque.hidden) { cotizacion = null; cotizacionSeq++; return; }
+    const d = datosMedida();
+    if (cotizacion && cotizacion.clave === claveMedida(d)) return;
+    cotizarMedida(d);
+  }
+
+  async function cotizarMedida(d) {
+    const seq = ++cotizacionSeq;
+    cotizacion = null;
+    if (!d.checkin || !d.checkout) { renderCotizacion("Completá ingreso y salida para cotizar."); return; }
+    if (d.checkout <= d.checkin) { renderCotizacion("La salida debe ser posterior al ingreso."); return; }
+    renderCotizacion("Cotizando…");
+    try {
+      const res = await Api.cotizar(d);
+      if (seq !== cotizacionSeq) return; // llegó una cotización más nueva
+      cotizacion = { ...res, clave: claveMedida(d) };
+      if (res.ok) completarCostoDesdeCotizacion();
+      renderCotizacion();
+    } catch (err) {
+      if (seq === cotizacionSeq) renderCotizacion(err.message);
+    }
+  }
+
+  function totalCotizacion() {
+    if (!cotizacion || !cotizacion.ok) return null;
+    const adultos = parseInt((document.getElementById("reserva-adultos") || {}).value, 10) || 0;
+    return cotizacion.tipo === "suite" && adultos >= 3 && cotizacion.total_3ra_persona ? cotizacion.total_3ra_persona : cotizacion.total;
+  }
+
+  // Igual que con los paquetes: la cotización completa el costo, que sigue siendo editable a mano.
+  function completarCostoDesdeCotizacion() {
+    const costoInput = document.getElementById("reserva-costo");
+    const total = totalCotizacion();
+    if (costoInput && total) costoInput.value = total;
+  }
+
+  function renderCotizacion(mensaje) {
+    const box = document.getElementById("reserva-cotizacion");
+    if (!box) return;
+    const c = cotizacion;
+    const error = mensaje ? null : (c && !c.ok ? c.error || "No se pudo cotizar." : null);
+    box.classList.toggle("error", !!error || (!!mensaje && mensaje !== "Cotizando…"));
+    if (mensaje || error || !c) { box.textContent = mensaje || error || ""; return; }
+    const tercera = totalCotizacion() !== c.total;
+    const fmt = Utils.formatMonto;
+    box.innerHTML = `
+      <strong>${Utils.escapeHtml(c.paquete)}</strong>
+      <ul>${c.detalle.map(n => `<li>${Utils.escapeHtml(n.dia)} ${Utils.escapeHtml(n.fecha.split("-").reverse().join("/"))}: desayuno ${Utils.escapeHtml(n.desayuno)}</li>`).join("")}</ul>
+      Alojamiento ${fmt(c.alojamiento)}${c.descuento_pct ? ` − ${c.descuento_pct}% = ${fmt(c.alojamiento_final)}` : ""}<br>
+      ${c.menus ? `Menús: ${c.menus} × ${fmt(c.precio_menu)}${c.comidas && c.comidas.length ? ` (${Utils.escapeHtml(c.comidas.join(" o "))})` : ""}<br>` : ""}
+      <strong>Total ${fmt(totalCotizacion())}</strong>${tercera ? " (con 3ra persona)" : c.total_3ra_persona ? ` · con 3ra persona ${fmt(c.total_3ra_persona)}` : ""}`;
   }
 
   async function handleBuscar() {
@@ -267,7 +357,11 @@ const ViewReservaCrear = (() => {
     form.querySelector("#reserva-observaciones").value = reserva.observaciones || "";
 
     actualizarOpcionesUnidad();
+    // Sin esto quedaba elegido el paquete que hubiera en el formulario en vez del de la reserva.
+    form.querySelector("#reserva-paquete").value = "";
     actualizarOpcionesPaquete();
+    form.querySelector("#reserva-menus").value = 0;
+    actualizarMedida();
 
     document.getElementById("reserva-edicion-nombre").textContent = reserva.nombre;
     document.getElementById("reserva-edicion-banner").hidden = false;
@@ -298,6 +392,7 @@ const ViewReservaCrear = (() => {
       actualizarOpcionesUnidad();
       actualizarOpcionesPaquete();
       actualizarOpcionesCama("");
+      actualizarMedida();
     }
 
     const resultados = document.getElementById("reserva-buscar-resultados");
@@ -343,13 +438,23 @@ const ViewReservaCrear = (() => {
       alert("Elegí un paquete de la lista.");
       return;
     }
+    // La estadía a medida se guarda solo con una cotización válida de los datos que están en el formulario.
+    const medida = paquete === MEDIDA;
+    const dMedida = medida ? datosMedida() : null;
+    if (medida && !(cotizacion && cotizacion.ok && cotizacion.clave === claveMedida(dMedida))) {
+      alert(cotizacion && !cotizacion.ok && cotizacion.clave === claveMedida(dMedida)
+        ? cotizacion.error || "No se puede armar una estadía a medida con esos datos."
+        : "Esperá a que termine la cotización de la estadía a medida.");
+      return;
+    }
 
     const unidadTexto = unidad_id ? unidadSel.options[unidadSel.selectedIndex].textContent : "sin asignar";
     const resumen = `Huésped: ${nombre}\n` +
       `Unidad: ${tipo_unidad === "suite" ? "Suite Premium" : "Suite Estándar"} (${unidadTexto})\n` +
       `Fechas: ${Utils.rangoFechas(checkin, checkout)}\n` +
       `Adultos: ${adultos}\n` +
-      `Estado: ${estado}`;
+      `Estado: ${estado}` +
+      (medida ? `\nPaquete: ${cotizacion.paquete}` : "");
     const pregunta = editando ? "¿Confirmás guardar los cambios de esta reserva?" : "¿Confirmás crear esta reserva?";
     if (!confirm(`${pregunta}\n\n${resumen}`)) return;
 
@@ -361,7 +466,8 @@ const ViewReservaCrear = (() => {
       costo: costoRaw !== "" ? Number(costoRaw) : undefined,
       monto_sena: senaRaw !== "" ? Number(senaRaw) : undefined,
       observaciones: observaciones || undefined,
-      unidad_id: unidad_id || undefined
+      unidad_id: unidad_id || undefined,
+      ...(medida ? { menus: dMedida.menus, nota_medida: cotizacion.nota } : {})
     };
 
     const textoOriginal = btn.textContent;
@@ -641,6 +747,16 @@ const ViewReservaCrear = (() => {
               <option value="" disabled selected>Elegí un paquete…</option>
             </select>
           </div>
+        </div>
+
+        <div id="reserva-medida" class="reserva-medida form-field" hidden>
+          <div class="form-row">
+            <div class="form-field">
+              <label for="reserva-menus">Menús para dos</label>
+              <input type="number" id="reserva-menus" inputmode="numeric" min="0" max="20" value="0">
+            </div>
+          </div>
+          <div id="reserva-cotizacion" class="reserva-cotizacion" aria-live="polite"></div>
         </div>
 
         <div class="form-row">

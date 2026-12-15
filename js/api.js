@@ -101,6 +101,7 @@ const Api = (() => {
     crearReserva: (datos) => post("/reserva/crear", datos),
     crearReservasMultiples: (datos) => post("/reserva/multiple", datos),
     paquetes: () => get("/paquetes"),
+    cotizar: ({ tipo, checkin, checkout, menus }) => get("/cotizar", { tipo, checkin, checkout, menus }),
     buscarReservas: (q) => get("/reserva/buscar", { q }),
     editarReserva: (datos) => post("/reserva/editar", datos),
     configListar: (tabla) => get(`/config/${tabla}`),
