@@ -22,13 +22,13 @@ const ViewConfigFeriados = (() => {
     {
       key: "agenda",
       titulo: "Agenda (menús especiales y eventos)",
-      ayuda: "El agente ofrece el menú o evento de esa fecha y cobra la seña por persona. Si tiene Hora, el restaurante toma reservas a esa hora aunque ese día o turno esté normalmente cerrado. No cambia las tarifas de suites. Con \"Publicar en la web\" aparece en la agenda de granvadori.com.ar.",
+      ayuda: "El agente ofrece el menú o evento de esa fecha y cobra la seña por persona. Si tiene Hora, el restaurante toma reservas a esa hora aunque ese día o turno esté normalmente cerrado; con un rango de ingreso (ej. 21:00-23:00) toma reservas a cualquier hora dentro del rango. No cambia las tarifas de suites. Con \"Publicar en la web\" aparece en la agenda de granvadori.com.ar.",
       tipos: ["menu", "menu unico"],
       campos: [
         { name: "Fecha", label: "Fecha", type: "date", required: true },
         { name: "Tipo", label: "Tipo", type: "select", required: true, opciones: ["menu", "menu unico"] },
         { name: "Titulo", label: "Título", type: "text", placeholder: "Ej: Mulata" },
-        { name: "Hora", label: "Hora (en punto o y media)", type: "text", placeholder: "Ej: 21:00" },
+        { name: "Hora", label: "Hora o rango de ingreso (en punto o y media)", type: "text", placeholder: "Ej: 21:00 o 21:00-23:00" },
         { name: "Precio", label: "Precio (web)", type: "text", placeholder: "Ej: $35000" },
         { name: "seña", label: "Seña por persona", type: "number", step: "1" },
         { name: "Publicar_web", label: "Publicar en la web", type: "checkbox", default: false },
