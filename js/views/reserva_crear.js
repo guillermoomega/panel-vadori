@@ -474,17 +474,15 @@ const ViewReservaCrear = (() => {
     btn.disabled = true;
     btn.textContent = editando ? "Guardando…" : "Creando…";
     try {
-      let res;
-      if (editando) {
-        res = await Api.editarReserva({
+      const res = await conCupo((forzar) => editando
+        ? Api.editarReserva({
           ...datosBase,
+          ...forzar,
           reserva_id: reservaEditId,
           unidad_id_anterior: unidadIdAnterior || "",
           paquete_anterior: paqueteActual || ""
-        });
-      } else {
-        res = await Api.crearReserva(datosBase);
-      }
+        })
+        : Api.crearReserva({ ...datosBase, ...forzar }));
       if (!res.ok) throw new Error(res.error || (editando ? "No se pudo guardar la reserva." : "No se pudo crear la reserva."));
 
       let msg = editando ? "Reserva actualizada correctamente." : "Reserva creada correctamente.";
@@ -509,6 +507,17 @@ const ViewReservaCrear = (() => {
       btn.disabled = false;
       btn.textContent = editando ? "Guardar cambios" : textoOriginal;
     }
+  }
+
+  // Cupos por fecha (Configuración → Cupos por fecha): si la reserva queda fuera de cupo, n8n avisa y solo un
+  // Administrador puede guardarla igual (se reenvía con forzar). Al resto le llega el error como cualquier otro.
+  async function conCupo(enviar) {
+    const res = await enviar({});
+    if (res && !res.ok && res.fuera_cupo && res.puede_forzar &&
+        confirm(`${res.error}\n\nComo Administrador podés guardarla igual. ¿La guardás fuera de cupo?`)) {
+      return enviar({ forzar: true });
+    }
+    return res;
   }
 
   // Varias unidades con las mismas fechas (reemplaza al /bloquear de WhatsApp): una reserva por unidad,
@@ -543,13 +552,14 @@ const ViewReservaCrear = (() => {
     btn.disabled = true;
     btn.textContent = "Creando…";
     try {
-      const res = await Api.crearReservasMultiples({
+      const res = await conCupo((forzar) => Api.crearReservasMultiples({
         unidad_ids, nombre, checkin, checkout, adultos, estado,
         telefono: telefono || undefined,
         observaciones: observaciones || undefined,
         paquete: paquete || undefined,
-        sin_huespedes
-      });
+        sin_huespedes,
+        ...forzar
+      }));
       const creadas = res.creadas || [];
       const omitidas = res.omitidas || [];
       let msg = res.ok
