@@ -68,12 +68,28 @@ const ViewConfigTarifas = (() => {
         { name: "Noches_permitidas", label: "Noches permitidas", type: "text", required: true, placeholder: "Ej: 2,3" },
         { name: "Motivo", label: "Motivo (opcional)", type: "text" }
       ]
+    },
+    {
+      key: "cupos",
+      titulo: "Cupos por fecha",
+      ayuda: "Limita cuántas unidades se venden por noche. Si una noche tiene reglas, solo se vende lo que entre en alguna: paquete (códigos de Tarifas separados por coma; vacío = cualquier venta), día de ingreso (si cargás una sola fecha de ingreso, vale solo ese día) y cupo (vacío = sin límite, 0 = cerrado). Las reservas ya hechas que encajan en la regla cuentan contra el cupo. Ej. Fin de año: noches 31/12 a 02/01, Todas, paquete FINDE-ANIO-NUEVO, ingreso 31/12; y otra regla con noches 01/01 a 02/01, Suite Premium, cupo 1, ingreso 01/01.",
+      campos: [
+        { name: "Nombre", label: "Nombre", type: "text", required: true, placeholder: "Ej: Fin de año" },
+        { name: "Noche_desde", label: "Primera noche", type: "date", required: true },
+        { name: "Noche_hasta", label: "Última noche", type: "date", required: true },
+        { name: "Tipo", label: "Unidades", type: "select", required: true, opciones: ["Todas", "Suite Premium", "Suite Estándar"], default: "Todas" },
+        { name: "Cupo", label: "Cupo (vacío = sin límite, 0 = cerrado)", type: "number", step: "1", vaciable: true },
+        { name: "Paquetes", label: "Solo paquetes (códigos)", type: "text", vaciable: true, placeholder: "Vacío = cualquier venta" },
+        { name: "Ingreso_desde", label: "Ingreso desde (opcional)", type: "date", vaciable: true },
+        { name: "Ingreso_hasta", label: "Ingreso hasta (opcional)", type: "date", vaciable: true },
+        { name: "Motivo", label: "Motivo (opcional)", type: "text" }
+      ]
     }
   ];
 
   let listenersAttached = false;
-  let datos = { tarifas: [], excepciones: [], temporadas: [], restricciones: [] };
-  let editIds = { tarifas: null, excepciones: null, temporadas: null, restricciones: null };
+  let datos = { tarifas: [], excepciones: [], temporadas: [], restricciones: [], cupos: [] };
+  let editIds = { tarifas: null, excepciones: null, temporadas: null, restricciones: null, cupos: null };
 
   function tablaConfig(key) {
     return TABLAS.find(t => t.key === key);
@@ -223,6 +239,15 @@ const ViewConfigTarifas = (() => {
       return {
         titulo: item.Nombre || "(sin nombre)",
         sub: `${Utils.rangoFechas(item.Fecha_desde, item.Fecha_hasta)} · Noches: ${item.Noches_permitidas || "-"}${item.Motivo ? " · " + item.Motivo : ""}`
+      };
+    }
+    if (tabla === "cupos") {
+      const cupo = item.Cupo === undefined || item.Cupo === null ? "sin límite" : (item.Cupo === 0 ? "cerrado" : `cupo ${item.Cupo}`);
+      const ingreso = item.Ingreso_desde || item.Ingreso_hasta
+        ? ` · ingreso ${Utils.rangoFechas(item.Ingreso_desde || item.Ingreso_hasta, item.Ingreso_hasta || item.Ingreso_desde)}` : "";
+      return {
+        titulo: item.Nombre || "(sin nombre)",
+        sub: `Noches ${Utils.rangoFechas(item.Noche_desde, item.Noche_hasta)} · ${item.Tipo || "Todas"} · ${cupo} · ${item.Paquetes ? "paquetes " + item.Paquetes : "cualquier venta"}${ingreso}${item.Motivo ? " · " + item.Motivo : ""}`
       };
     }
     const precios = [];
@@ -393,6 +418,11 @@ const ViewConfigTarifas = (() => {
       }
       const input = form.querySelector(`[name="${c.name}"]`);
       if (!input || input.readOnly) continue;
+      // Vaciable: al dejarlo vacío se manda "" para borrar el valor guardado (el backend lo guarda vacío)
+      if (c.vaciable && input.value.trim() === "") {
+        out[c.name] = "";
+        continue;
+      }
       if (c.type === "checkbox") {
         out[c.name] = input.value === "true";
       } else if (c.type === "number") {
@@ -450,7 +480,7 @@ const ViewConfigTarifas = (() => {
     attachListeners();
     elEstado().textContent = "Cargando…";
     elEstado().classList.remove("error");
-    editIds = { excepciones: null, temporadas: null, restricciones: null, tarifas: null };
+    editIds = { excepciones: null, temporadas: null, restricciones: null, cupos: null, tarifas: null };
     try {
       await Promise.all(TABLAS.map(t => cargarTabla(t.key)));
       elEstado().textContent = "";
