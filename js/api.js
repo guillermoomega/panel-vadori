@@ -90,6 +90,10 @@ const Api = (() => {
     editarComprobante: (datos) => post("/comprobante/editar", datos),
     cuentaCorriente: (rango) => get("/cuenta-corriente", rango || {}),
     marcarPagadoCC: (id, origen_pago) => post("/cuenta-corriente/pagar", { id, origen_pago }),
+    // Banco Credicoop (solo Administrador): transferencias "envío a la firma" a proveedores
+    credicoopTransferir: (comprobantes) => post("/credicoop/transferir", { comprobantes }),
+    credicoopSeguimiento: () => post("/credicoop/seguimiento", {}),
+    credicoopValidarProveedor: (id) => post("/credicoop/proveedor/validar", { id }),
     fichajes: (rango) => get("/fichajes", rango || {}),
     editarFichaje: (id, fecha, hora, tipo) => post("/fichajes/editar", { id, fecha, hora, tipo }),
     crearFichaje: ({ nombre, tipo, fecha, hora }) => post("/fichajes/crear", { nombre, tipo, fecha, hora }),

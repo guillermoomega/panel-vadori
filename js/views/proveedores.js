@@ -45,6 +45,11 @@ const ViewProveedores = (() => {
         await handleBorrar(btnBorrar.dataset.id);
         return;
       }
+      const btnValidar = ev.target.closest(".prov-btn-validar");
+      if (btnValidar) {
+        await handleValidar(btnValidar);
+        return;
+      }
     });
   }
 
@@ -87,6 +92,8 @@ const ViewProveedores = (() => {
           ${campoTexto("prov-alias", "alias", "Alias", item ? item.alias : "")}
           ${campoTexto("prov-plazo", "Plazo_pago_dias", "Plazo de pago (días)", item ? item.Plazo_pago_dias : "", { type: "number", step: "1" })}
           ${campoSelect("prov-negocio", "Negocio_habitual", "Negocio habitual", item ? item.Negocio_habitual : "")}
+          ${campoTexto("prov-cbu", "CBU_CVU", "CBU / CVU (22 dígitos)", item ? item.CBU_CVU : "")}
+          ${campoTexto("prov-cuit", "CUIT", "CUIT", item ? item.CUIT : "")}
           ${campoTextarea("prov-notas", "Notas", "Notas", item ? item.Notas : "")}
         </div>
         <div class="reserva-buscar-fila">
@@ -105,6 +112,23 @@ const ViewProveedores = (() => {
     return { titulo, sub: subPartes.join(" · ") };
   }
 
+  // Estado del proveedor como beneficiario en Banco Credicoop (lo escribe el workflow de validación)
+  function badgeBanco(item) {
+    if (!item.CBU_CVU && !item.CUIT) return "";
+    const estado = item.Beneficiario_estado || "Sin validar";
+    const clase = estado === "Registrado" ? "badge-ok" : estado === "Error" ? "badge-bad" : "badge-neutral";
+    return `<span class="badge ${clase}">Banco: ${Utils.escapeHtml(estado)}</span>`;
+  }
+
+  function lineaBanco(item) {
+    const partes = [];
+    if (item.CBU_CVU) partes.push(`CBU/CVU ${item.CBU_CVU}`);
+    if (item.CUIT) partes.push(`CUIT ${item.CUIT}`);
+    if (item.Banco_titular) partes.push(`Titular: ${item.Banco_titular}`);
+    if (item.Banco_nombre) partes.push(item.Banco_nombre);
+    return partes.join(" · ");
+  }
+
   function itemsFiltrados() {
     if (!filtro) return items;
     return items.filter(i => {
@@ -118,16 +142,22 @@ const ViewProveedores = (() => {
     if (!filtrados.length) return `<div class="empty-msg">Sin proveedores que coincidan.</div>`;
     return filtrados.map(item => {
       const { titulo, sub } = filaResumen(item);
+      const banco = lineaBanco(item);
+      const detalle = item.Beneficiario_estado && item.Beneficiario_estado !== "Registrado" ? item.Beneficiario_detalle : "";
       return `
         <div class="card">
           <div class="card-row">
             <div class="card-main">
               <div class="card-title">${Utils.escapeHtml(titulo)}</div>
               ${sub ? `<div class="card-sub">${Utils.escapeHtml(sub)}</div>` : ""}
+              ${banco ? `<div class="card-sub">${Utils.escapeHtml(banco)}</div>` : ""}
+              ${detalle ? `<div class="card-sub">${Utils.escapeHtml(detalle)}</div>` : ""}
             </div>
+            <div class="card-meta">${badgeBanco(item)}</div>
           </div>
           <div class="card-asignar">
             <button type="button" class="btn-secundario prov-btn-editar" data-id="${Utils.escapeHtml(item.id)}">Editar</button>
+            ${item.CBU_CVU || item.alias ? `<button type="button" class="btn-secundario prov-btn-validar" data-id="${Utils.escapeHtml(item.id)}">Validar en banco</button>` : ""}
             <button type="button" class="btn-peligro prov-btn-borrar" data-id="${Utils.escapeHtml(item.id)}">Borrar</button>
           </div>
         </div>`;
@@ -167,11 +197,46 @@ const ViewProveedores = (() => {
     if (negocio) out.Negocio_habitual = negocio;
     const notas = form.querySelector('[name="Notas"]').value.trim();
     if (notas) out.Notas = notas;
+    // Datos bancarios: solo dígitos; al editar se mandan también vacíos para poder borrarlos
+    for (const campo of ["CBU_CVU", "CUIT"]) {
+      const v = form.querySelector(`[name="${campo}"]`).value.replace(/\D/g, "");
+      if (v || editId) out[campo] = v;
+    }
     return out;
+  }
+
+  // Si cambió el CBU/CVU, el CUIT o el alias, el beneficiario hay que volver a validarlo en el banco
+  function cambioBancario(anterior, datos) {
+    const norm = v => String(v || "").trim();
+    if (!anterior) return !!(datos.CBU_CVU || datos.CUIT);
+    return ["CBU_CVU", "CUIT", "alias"].some(c => norm(anterior[c]) !== norm(datos[c]));
+  }
+
+  async function validarEnBanco(id) {
+    const res = await Api.credicoopValidarProveedor(id);
+    if (!res || !res.ok) throw new Error((res && (res.error || res.detalle)) || "No se pudo validar en el banco.");
+    return res;
+  }
+
+  async function handleValidar(btn) {
+    const textoOriginal = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = "Validando…";
+    try {
+      const res = await validarEnBanco(btn.dataset.id);
+      alert(res.detalle || `Estado en el banco: ${res.estado || "actualizado"}`);
+    } catch (err) {
+      alert(err.message);
+    }
+    await cargarProveedores().catch(() => {});
+    renderTodo();
   }
 
   async function handleSubmit(form) {
     const datos = leerFormulario(form);
+    const anterior = editId ? items.find(i => i.id === editId) : null;
+    const revalidar = cambioBancario(anterior, datos);
+    if (revalidar && anterior) datos.revalidar = true;
     const btn = form.querySelector(".btn-crear-reserva");
     const textoOriginal = btn.textContent;
     btn.disabled = true;
@@ -181,7 +246,17 @@ const ViewProveedores = (() => {
         ? await Api.configEditar("proveedores", { ...datos, id: editId })
         : await Api.configCrear("proveedores", datos);
       if (!res.ok) throw new Error(res.error || "No se pudo guardar el proveedor.");
+      const id = editId || res.id || (res.item && res.item.id);
       editId = null;
+      if (revalidar && id && (datos.CBU_CVU || datos.alias) && datos.CUIT) {
+        btn.textContent = "Validando en el banco…";
+        try {
+          const val = await validarEnBanco(id);
+          if (val.estado !== "Registrado") alert(val.detalle || `Estado en el banco: ${val.estado}`);
+        } catch (err) {
+          alert(`Proveedor guardado, pero no se pudo validar en el banco: ${err.message}`);
+        }
+      }
       await cargarProveedores();
       renderTodo();
     } catch (err) {

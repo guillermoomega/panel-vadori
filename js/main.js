@@ -108,7 +108,7 @@
   const areaGuardada = localStorage.getItem("panel-vadori-area");
   // Si no se puede saber el rol queda Personal (lo más restringido)
   Api.whoami()
-    .then(yo => { if (yo && NIVEL[yo.rol] !== undefined) nivel = NIVEL[yo.rol]; })
+    .then(yo => { if (yo && NIVEL[yo.rol] !== undefined) { nivel = NIVEL[yo.rol]; window.PANEL_ROL = yo.rol; } })
     .catch(() => {})
     .finally(() => {
       aplicarRol();

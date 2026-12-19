@@ -9,6 +9,33 @@ const ViewCuentaCorriente = (() => {
   let selectedIds = new Set();
   let ultimaData = null;
   let listenersAttached = false;
+  // Transferencias Credicoop (solo Administrador): id de comprobante → última transferencia que lo incluye
+  let transPorComp = new Map();
+  let enviando = false;
+
+  const TRANS_ACTIVAS = new Set(["Preparando", "Verificar", "Enviada a la firma"]);
+  const esAdmin = () => window.PANEL_ROL === "Administrador";
+
+  // Consulta el estado en el banco y trae las transferencias recientes. Si falla (rol sin permiso,
+  // banco caído) la vista sigue igual: el backend igual bloquea pagar dos veces el mismo comprobante.
+  async function cargarTransferencias() {
+    if (!esAdmin()) return;
+    try {
+      const res = await Api.credicoopSeguimiento();
+      const mapa = new Map();
+      // vienen de la más nueva a la más vieja: queda la última de cada comprobante
+      for (const t of (res && res.transferencias) || []) {
+        for (const id of t.comprobantes || []) if (!mapa.has(id)) mapa.set(id, t);
+      }
+      transPorComp = mapa;
+      for (const [id, t] of mapa) if (TRANS_ACTIVAS.has(t.estado)) selectedIds.delete(id);
+      rerenderLocal();
+    } catch (_) {
+      // sin datos del banco: se muestra la lista sin estado de transferencias
+    }
+  }
+
+  const transActiva = c => { const t = transPorComp.get(c.id); return t && TRANS_ACTIVAS.has(t.estado) ? t : null; };
 
   function attachListeners() {
     if (listenersAttached) return;
@@ -64,6 +91,11 @@ const ViewCuentaCorriente = (() => {
       const btnPagarSel = ev.target.closest("#cc-btn-pagar-seleccionados");
       if (btnPagarSel) {
         await handleMarcarPagadoBulk();
+        return;
+      }
+      const btnTransferir = ev.target.closest("#cc-btn-transferir");
+      if (btnTransferir) {
+        await handleTransferir(btnTransferir);
         return;
       }
       const btnMarcar = ev.target.closest(".btn-marcar-pagado");
@@ -179,6 +211,7 @@ const ViewCuentaCorriente = (() => {
     btn.textContent = "Marcando…";
     let error = null;
     for (const id of Array.from(selectedIds)) {
+      if (transActiva({ id })) { selectedIds.delete(id); continue; } // ya está en una transferencia del banco
       try {
         const res = await Api.marcarPagadoCC(id, origen_pago);
         if (!res.ok) throw new Error(res.error || "No se pudo marcar el comprobante como pagado.");
@@ -190,6 +223,58 @@ const ViewCuentaCorriente = (() => {
     }
     await render();
     if (error) alert(error.message);
+  }
+
+  // Una transferencia por proveedor, "envío a la firma": queda pendiente de firma en Banca Internet
+  // y los comprobantes se marcan pagados solos cuando el banco la acredita.
+  async function handleTransferir(btn) {
+    if (enviando) return;
+    const sel = (ultimaData && ultimaData.comprobantes || []).filter(c => selectedIds.has(c.id) && !transActiva(c));
+    if (!sel.length) return;
+    const provs = new Set(sel.map(c => c.proveedor || ""));
+    if (provs.size !== 1) {
+      alert("Elegí comprobantes de un solo proveedor: se arma una transferencia por proveedor.");
+      return;
+    }
+    const total = Math.round(sel.reduce((s, c) => s + (c.monto || 0), 0) * 100) / 100;
+    const ok = confirm(
+      `Preparar transferencia por Banco Credicoop\n\n` +
+      `Proveedor: ${sel[0].proveedor || "Sin proveedor"}\n` +
+      `Comprobantes: ${sel.length}\nTotal: ${Utils.formatMonto(total)}\n\n` +
+      `Queda "Enviada a la firma": hay que firmarla en Banca Internet. ` +
+      `Los comprobantes se marcan pagados cuando el banco la acredita.`
+    );
+    if (!ok) return;
+    enviando = true;
+    btn.disabled = true;
+    btn.textContent = "Enviando al banco…";
+    try {
+      const res = await Api.credicoopTransferir(sel.map(c => c.id));
+      if (res.ok && res.estado === "Enviada a la firma") {
+        alert(`Transferencia ${res.codigo} enviada a la firma.\nOperación ${res.idOperacion || "-"} · ${Utils.formatMonto(res.monto)} a ${res.beneficiario}.`);
+      } else if (res.ok) {
+        alert(`Transferencia ${res.codigo}: ${res.estado}.\n${res.motivo || ""}`);
+      } else {
+        alert(res.error || res.motivo || "No se pudo preparar la transferencia.");
+      }
+      sel.forEach(c => selectedIds.delete(c.id));
+    } catch (err) {
+      alert(err.message);
+    } finally {
+      enviando = false;
+    }
+    await render();
+  }
+
+  function badgeTransferencia(c) {
+    const t = transPorComp.get(c.id);
+    if (!t) return "";
+    if (TRANS_ACTIVAS.has(t.estado)) {
+      const txt = t.estado === "Enviada a la firma" ? "En firma (banco)" : "Verificando (banco)";
+      return `<span class="badge badge-warn">${txt}</span>`;
+    }
+    if (t.estado === "Rechazada" || t.estado === "Error") return `<span class="badge badge-bad">Transferencia ${t.estado === "Error" ? "con error" : "rechazada"}</span>`;
+    return "";
   }
 
   const ESTADOS = { vencidas: "Vencidas", no_vencidas: "No vencidas", pagadas: "Pagadas" };
@@ -237,6 +322,13 @@ const ViewCuentaCorriente = (() => {
     if (pagada && c.fecha_pago) filas.push(["Pagado el", Utils.escapeHtml(Utils.fechaLarga(c.fecha_pago))]);
     if (pagada && c.origen_pago) filas.push(["Pagado con", Utils.escapeHtml(c.origen_pago)]);
 
+    const trans = pagada ? null : transPorComp.get(c.id);
+    const activa = pagada ? null : transActiva(c);
+    if (trans) {
+      filas.push(["Transferencia", Utils.escapeHtml([trans.codigo, trans.estado, trans.estado_banco, trans.idOperacion ? "op " + trans.idOperacion : ""].filter(Boolean).join(" · "))]);
+      if (trans.creada) filas.push(["Preparada", Utils.escapeHtml(Utils.fechaLarga(trans.creada.slice(0, 10)))]);
+    }
+
     const tieneDetalle = filas.length > 0;
     const detalle = tieneDetalle
       ? `<div class="card-detail" hidden>${filas.map(([label, val]) => `<div class="card-detail-label">${label}</div><div>${val}</div>`).join("")}</div>`
@@ -267,7 +359,7 @@ const ViewCuentaCorriente = (() => {
       <div class="card${tieneDetalle ? " card-clickable" : ""}">
         <div class="card-row">
           <label class="card-check">
-            <input type="checkbox" class="cc-check" data-id="${Utils.escapeHtml(c.id)}"${checked}>
+            <input type="checkbox" class="cc-check" data-id="${Utils.escapeHtml(c.id)}"${activa ? " disabled" : checked}>
           </label>
           <div class="card-main">
             <div class="card-title">${Utils.escapeHtml(nombreProveedor(c))}</div>
@@ -277,10 +369,12 @@ const ViewCuentaCorriente = (() => {
             <span class="card-hora">${Utils.formatMonto(c.monto)}</span>
             ${badgeDias(c.dias_desde)}
             ${badgeVencido(c)}
+            ${badgeTransferencia(c)}
           </div>
         </div>
+        ${trans && !activa && trans.motivo && (trans.estado === "Rechazada" || trans.estado === "Error") ? `<div class="card-sub">${Utils.escapeHtml(trans.motivo)}</div>` : ""}
         ${detalle}
-        <div class="card-asignar card-marcar-pagado">
+        ${activa ? "" : `<div class="card-asignar card-marcar-pagado">
           <select class="select-unidad select-origen-pago">
             <option value="">Elegir caja…</option>
             <option value="Caja GV">Caja GV</option>
@@ -288,7 +382,7 @@ const ViewCuentaCorriente = (() => {
             <option value="Caja MP">Caja MP</option>
           </select>
           <button type="button" class="btn-asignar btn-marcar-pagado" data-id="${Utils.escapeHtml(c.id)}">Marcar como pagado</button>
-        </div>
+        </div>`}
       </div>`;
   }
 
@@ -328,6 +422,10 @@ const ViewCuentaCorriente = (() => {
           </select>
           <button type="button" class="btn-asignar" id="cc-btn-pagar-seleccionados">Pagar seleccionados</button>
         </div>
+        ${esAdmin() ? `
+        <div class="card-asignar">
+          <button type="button" class="btn-asignar" id="cc-btn-transferir"${enviando ? " disabled" : ""}>Preparar transferencia (Credicoop)</button>
+        </div>` : ""}
       </div>`
       : "";
 
@@ -378,9 +476,11 @@ const ViewCuentaCorriente = (() => {
     elEstado().classList.remove("error");
     try {
       const params = Object.assign({}, rangoOverride || {}, estadoFiltro === "pagadas" ? { estado: "pagados" } : {});
+      const seguimiento = estadoFiltro === "pagadas" ? null : cargarTransferencias();
       const data = await Api.cuentaCorriente(params);
       elEstado().textContent = "";
       renderContent(data);
+      await seguimiento;
     } catch (err) {
       elEstado().textContent = err.message;
       elEstado().classList.add("error");
