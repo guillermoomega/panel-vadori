@@ -94,6 +94,7 @@ const Api = (() => {
     credicoopTransferir: (comprobantes) => post("/credicoop/transferir", { comprobantes }),
     credicoopSeguimiento: () => post("/credicoop/seguimiento", {}),
     credicoopValidarProveedor: (id) => post("/credicoop/proveedor/validar", { id }),
+    credicoopConstancia: (id) => post("/credicoop/constancia", { id }),
     fichajes: (rango) => get("/fichajes", rango || {}),
     editarFichaje: (id, fecha, hora, tipo) => post("/fichajes/editar", { id, fecha, hora, tipo }),
     crearFichaje: ({ nombre, tipo, fecha, hora }) => post("/fichajes/crear", { nombre, tipo, fecha, hora }),

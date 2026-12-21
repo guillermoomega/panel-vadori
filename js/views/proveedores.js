@@ -94,6 +94,7 @@ const ViewProveedores = (() => {
           ${campoSelect("prov-negocio", "Negocio_habitual", "Negocio habitual", item ? item.Negocio_habitual : "")}
           ${campoTexto("prov-cbu", "CBU_CVU", "CBU / CVU (22 dígitos)", item ? item.CBU_CVU : "")}
           ${campoTexto("prov-cuit", "CUIT", "CUIT", item ? item.CUIT : "")}
+          ${campoTexto("prov-whatsapp", "WhatsApp", "WhatsApp (para la constancia de pago)", item ? item.WhatsApp : "", { type: "tel" })}
           ${campoTextarea("prov-notas", "Notas", "Notas", item ? item.Notas : "")}
         </div>
         <div class="reserva-buscar-fila">
@@ -126,6 +127,7 @@ const ViewProveedores = (() => {
     if (item.CUIT) partes.push(`CUIT ${item.CUIT}`);
     if (item.Banco_titular) partes.push(`Titular: ${item.Banco_titular}`);
     if (item.Banco_nombre) partes.push(item.Banco_nombre);
+    if (item.WhatsApp) partes.push(`WhatsApp ${item.WhatsApp}`);
     return partes.join(" · ");
   }
 
@@ -202,6 +204,9 @@ const ViewProveedores = (() => {
       const v = form.querySelector(`[name="${campo}"]`).value.replace(/\D/g, "");
       if (v || editId) out[campo] = v;
     }
+    // WhatsApp: el workflow lo normaliza a +549...; al editar se manda vacío para poder borrarlo
+    const whatsapp = form.querySelector('[name="WhatsApp"]').value.trim();
+    if (whatsapp || editId) out.WhatsApp = whatsapp;
     return out;
   }
 

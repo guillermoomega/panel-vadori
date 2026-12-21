@@ -103,6 +103,12 @@ const ViewCuentaCorriente = (() => {
         await handleMarcarPagado(btnMarcar);
         return;
       }
+      const btnConstancia = ev.target.closest(".cc-btn-constancia");
+      if (btnConstancia) {
+        await handleReenviarConstancia(btnConstancia);
+        return;
+      }
+      if (ev.target.closest(".card-detail a")) return;
       const card = ev.target.closest(".card-clickable");
       if (card && !ev.target.closest(".card-marcar-pagado") && !ev.target.closest(".card-check")) {
         const detalle = card.querySelector(".card-detail");
@@ -171,6 +177,25 @@ const ViewCuentaCorriente = (() => {
   function rerenderLocal() {
     if (!ultimaData) return;
     renderContent(ultimaData);
+  }
+
+  // Vuelve a generar la constancia de pago y se la manda al proveedor por WhatsApp
+  async function handleReenviarConstancia(btn) {
+    if (!confirm("¿Volver a generar la constancia de pago y mandársela al proveedor por WhatsApp?")) return;
+    const textoOriginal = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = "Enviando…";
+    try {
+      const res = await Api.credicoopConstancia(btn.dataset.id);
+      if (!res.ok) throw new Error(res.error || "No se pudo generar la constancia.");
+      const r = (res.constancias || [])[0];
+      alert(r ? `Constancia: ${r.constancia}\n${r.detalle || ""}` : "Listo.");
+      await render();
+    } catch (err) {
+      btn.disabled = false;
+      btn.textContent = textoOriginal;
+      alert(err.message);
+    }
   }
 
   async function handleMarcarPagado(btn) {
@@ -324,6 +349,14 @@ const ViewCuentaCorriente = (() => {
 
     const trans = pagada ? null : transPorComp.get(c.id);
     const activa = pagada ? null : transActiva(c);
+    // Pagada por Credicoop: constancia que se le mandó al proveedor por WhatsApp
+    const transPagada = pagada ? transPorComp.get(c.id) : null;
+    if (transPagada && transPagada.estado === "Pagada") {
+      filas.push(["Transferencia", Utils.escapeHtml([transPagada.codigo, transPagada.idOperacion ? "op " + transPagada.idOperacion : ""].filter(Boolean).join(" · "))]);
+      const pdf = transPagada.constancia_pdf ? ` · <a href="${Utils.escapeHtml(transPagada.constancia_pdf)}" target="_blank" rel="noopener">Ver PDF</a>` : "";
+      filas.push(["Constancia", Utils.escapeHtml(transPagada.constancia ? [transPagada.constancia, transPagada.constancia_detalle].filter(Boolean).join(" · ") : "Pendiente") + pdf
+        + ` <button type="button" class="btn-secundario cc-btn-constancia" data-id="${Utils.escapeHtml(transPagada.id)}">Reenviar constancia</button>`]);
+    }
     if (trans) {
       filas.push(["Transferencia", Utils.escapeHtml([trans.codigo, trans.estado, trans.estado_banco, trans.idOperacion ? "op " + trans.idOperacion : ""].filter(Boolean).join(" · "))]);
       if (trans.creada) filas.push(["Preparada", Utils.escapeHtml(Utils.fechaLarga(trans.creada.slice(0, 10)))]);
@@ -476,7 +509,8 @@ const ViewCuentaCorriente = (() => {
     elEstado().classList.remove("error");
     try {
       const params = Object.assign({}, rangoOverride || {}, estadoFiltro === "pagadas" ? { estado: "pagados" } : {});
-      const seguimiento = estadoFiltro === "pagadas" ? null : cargarTransferencias();
+      // en pagadas también: muestra la constancia de las pagadas por Credicoop
+      const seguimiento = cargarTransferencias();
       const data = await Api.cuentaCorriente(params);
       elEstado().textContent = "";
       renderContent(data);
