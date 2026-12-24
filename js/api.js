@@ -103,6 +103,9 @@ const Api = (() => {
     mpago: (rango) => get("/mpago", rango || {}),
     imputarMpago: ({ payment_id, fecha, hora, monto, descripcion, reportes_caja_id, turno_actual }) =>
       post("/mpago/imputar", { payment_id, fecha, hora, monto, descripcion, reportes_caja_id, turno_actual: !!turno_actual }),
+    // Cobros por transferencia (solo Administrador): lista y validación manual
+    cobros: () => get("/cobros"),
+    validarCobro: async (datos) => post("/cobros/validar", { ...datos, email: await emailPanel() }),
     crearReserva: (datos) => post("/reserva/crear", datos),
     crearReservasMultiples: (datos) => post("/reserva/multiple", datos),
     paquetes: () => get("/paquetes"),

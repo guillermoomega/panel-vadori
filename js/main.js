@@ -22,6 +22,7 @@
     resumen:            { area: "administracion", section: document.getElementById("view-resumen"),          render: ViewResumenSemanal.render,  loaded: false },
     "cuenta-corriente": { area: "administracion", section: document.getElementById("view-cuenta-corriente"), render: ViewCuentaCorriente.render, loaded: false },
     mpago:              { area: "administracion", section: document.getElementById("view-mpago"),            render: ViewMpago.render,           loaded: false },
+    cobros:             { area: "administracion", section: document.getElementById("view-cobros"),            render: ViewCobros.render,          loaded: false },
     proveedores:        { area: "administracion", section: document.getElementById("view-proveedores"),      render: ViewProveedores.render,     loaded: false },
     equipo:             { area: "administracion", section: document.getElementById("view-equipo"),           render: ViewEquipo.render,          loaded: false },
     configuracion:      { area: "suites",         section: document.getElementById("view-configuracion"),   render: ViewConfigTarifas.render,   loaded: false },
@@ -33,7 +34,7 @@
   const NIVEL = { Personal: 0, Encargado: 1, Administrador: 2 };
   const NIVEL_SECCION = {
     caja: 1, horas: 1, resumen: 1, "cuenta-corriente": 1, mpago: 1,
-    proveedores: 2, equipo: 2, feriados: 2, vouchers: 2, configuracion: 2
+    cobros: 2, proveedores: 2, equipo: 2, feriados: 2, vouchers: 2, configuracion: 2
   };
   let nivel = NIVEL.Personal;
   const permitida = seccion => (NIVEL_SECCION[seccion] || 0) <= nivel;
@@ -113,6 +114,12 @@
     .finally(() => {
       aplicarRol();
       showArea(AREA_DEFAULT.hasOwnProperty(areaGuardada) ? areaGuardada : "hoy");
+      // Link directo a una sección (ej. panel.granvadori.com.ar/#cobros desde el aviso al equipo)
+      const seccionHash = decodeURIComponent(window.location.hash.slice(1));
+      if (views[seccionHash] && permitida(seccionHash)) {
+        showArea(views[seccionHash].area);
+        showSeccion(seccionHash);
+      }
     });
 
   // Refresco automático liviano: al volver a foco la pestaña, recargar la sección activa.
