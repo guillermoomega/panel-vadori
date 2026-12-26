@@ -1,6 +1,7 @@
 const ViewCobros = (() => {
-  // Cobros por transferencia que el verificador automático no pudo resolver (Revisar) y los que siguen abiertos
-  // (Tardío, Vencido, Esperando). Administración los valida a mano: con una transferencia de Mercado Pago o sin
+  // Cobros por transferencia que el verificador automático no pudo resolver (Revisar) arriba; los tardíos (devolver o
+  // contactar, sin validar) y los demás abiertos (Vencido, Esperando) plegados. No se muestran los que ya tienen la reserva
+  // o el voucher confirmado/pagado. Administración los valida a mano: con una transferencia de Mercado Pago o sin
   // ella (con motivo). n8n controla monto, que no esté imputada y, si la reserva se canceló, que haya lugar.
   const elEstado = () => document.getElementById("cobros-estado");
   const elContent = () => document.getElementById("cobros-content");
@@ -10,6 +11,7 @@ const ViewCobros = (() => {
 
   let ultimaData = null;
   let abierto = null; // { id, modo: "mp" | "sin" }
+  let otrosAbierto = false; // "Otros cobros abiertos" sigue desplegado al re-renderizar
   let listenersAttached = false;
 
   function attachListeners() {
@@ -113,7 +115,7 @@ const ViewCobros = (() => {
       </div>`;
   }
 
-  function cardCobro(c) {
+  function cardCobro(c, { sinValidar = false } = {}) {
     const reg = c.registro;
     const sub = [TIPO[c.tipo] || c.tipo, c.creado ? "creado " + c.creado.slice(8, 10) + "/" + c.creado.slice(5, 7) + " " + c.creado.slice(11) : "", c.telefono]
       .filter(Boolean).map(Utils.escapeHtml).join(" · ");
@@ -139,24 +141,51 @@ const ViewCobros = (() => {
           ${comprobanteHtml(c.comprobante)}
           ${c.notas ? `<div class="card-detail-label">Notas</div><div class="card-sub">${Utils.escapeHtml(c.notas)}</div>` : ""}
         </div>
+        ${sinValidar ? "" : `
         <div class="card-asignar">
           <button type="button" class="${modo === "mp" ? "btn-asignar" : "btn-secundario"} btn-cobro-modo" data-id="${id}" data-modo="mp">Validar con MP${c.candidatas.length ? ` (${c.candidatas.length})` : ""}</button>
           <button type="button" class="${modo === "sin" ? "btn-asignar" : "btn-secundario"} btn-cobro-modo" data-id="${id}" data-modo="sin">Validar sin transferencia</button>
         </div>
-        ${formHtml(c)}
+        ${formHtml(c)}`}
       </div>`;
+  }
+
+  // La reserva/voucher ya quedó confirmado o pagado por otro medio: el cobro no requiere nada.
+  function resuelto(c) {
+    const est = (c.registro && c.registro.estado) || "";
+    if (c.tipo === "saldo") return est.includes("saldo pagado");
+    if (c.tipo === "voucher") return est === "Pagado";
+    return est === "Confirmada" || est === "Recibida";
   }
 
   function renderContent(data) {
     ultimaData = data;
     const cobros = data.cobros || [];
-    const revisar = cobros.filter(c => c.estado === "Revisar").length;
+    // Tardío: la plata entró después de vencer. No se valida acá: se devuelve o se contacta al cliente.
+    const tardios = cobros.filter(c => c.estado === "Tardío");
+    const abiertos = cobros.filter(c => c.estado !== "Tardío" && !resuelto(c));
+    const revisar = abiertos.filter(c => c.estado === "Revisar");
+    const otros = abiertos.filter(c => c.estado !== "Revisar");
+    const ocultos = cobros.length - tardios.length - abiertos.length;
     elContent().innerHTML = `
-      <div class="section-title">Cobros por transferencia${revisar ? ` · ${revisar} para revisar` : ""}</div>
-      <div class="estado-msg" style="padding-top: 0;">Los que el verificador no pudo confirmar y los abiertos de los últimos 7 días.</div>
+      <div class="section-title">Para revisar${revisar.length ? ` · ${revisar.length}` : ""}</div>
+      <div class="estado-msg" style="padding-top: 0;">Comprobantes que el verificador no pudo asignar a una transferencia de Mercado Pago.</div>
       ${(data.avisos || []).map(a => `<div class="estado-msg error">${Utils.escapeHtml(a)}</div>`).join("")}
-      ${cobros.length ? cobros.map(cardCobro).join("") : `<div class="empty-msg">No hay cobros por transferencia pendientes.</div>`}
+      ${revisar.length ? revisar.map(c => cardCobro(c)).join("") : `<div class="empty-msg">No hay cobros para revisar.</div>`}
+      ${tardios.length ? `
+        <div class="section-title">Transferencias tardías · ${tardios.length}</div>
+        <div class="estado-msg" style="padding-top: 0;">Llegaron después de que venció el cobro: devolver la plata o contactar al cliente.</div>
+        ${tardios.map(c => cardCobro(c, { sinValidar: true })).join("")}` : ""}
+      ${otros.length ? `
+        <details class="reserva-multiple cobros-otros"${otrosAbierto ? " open" : ""}>
+          <summary>Otros cobros abiertos · ${otros.length}</summary>
+          <div class="estado-msg" style="padding-top: 0;">Esperando el comprobante o vencidos sin pago, de los últimos 7 días.</div>
+          ${otros.map(c => cardCobro(c)).join("")}
+        </details>` : ""}
+      ${ocultos ? `<div class="estado-msg">${ocultos} ${ocultos === 1 ? "cobro abierto no se muestra porque su reserva o voucher" : "cobros abiertos no se muestran porque su reserva o voucher"} ya está confirmado o pagado.</div>` : ""}
     `;
+    const det = elContent().querySelector(".cobros-otros");
+    if (det) det.addEventListener("toggle", () => { otrosAbierto = det.open; });
   }
 
   async function render() {
