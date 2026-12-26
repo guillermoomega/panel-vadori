@@ -19,6 +19,15 @@ const ViewCalendario = (() => {
     return map[estado] || "estado-pendiente";
   }
 
+  // Tipo de la reserva: por tipo_unidad; si no viene, por la unidad asignada (Cuarto N = Estándar, el resto Premium).
+  function claseTipo(r) {
+    const t = Utils.tipoUnidadLabel(r.tipo_unidad);
+    if (t === "Suite Premium") return "tipo-premium";
+    if (t === "Suite Estándar") return "tipo-estandar";
+    if (!r.unidad) return "";
+    return /^cuarto/i.test(String(r.unidad).trim()) ? "tipo-estandar" : "tipo-premium";
+  }
+
   function eventosDeSuites(suites) {
     return suites.map(r => {
       const estado = Utils.estadoReservaSuite(r);
@@ -31,7 +40,7 @@ const ViewCalendario = (() => {
         start: r.checkin,
         end: r.checkout,
         allDay: true,
-        classNames: [claseEstadoReserva(estado)]
+        classNames: [claseEstadoReserva(estado), claseTipo(r)].filter(Boolean)
       };
     });
   }

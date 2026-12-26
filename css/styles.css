@@ -17,6 +17,8 @@
   --neutral-bg: #eceeec;
   --feriado: #7c3aed;
   --feriado-text: #5b21b6;
+  --premium: #1a7f4f;
+  --estandar: #1d5fc4;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -39,6 +41,8 @@
     --neutral-bg: #2a2d2e;
     --feriado: #a78bfa;
     --feriado-text: #c4b5fd;
+    --premium: #4ade80;
+    --estandar: #60a5fa;
   }
 }
 
@@ -688,9 +692,21 @@ body {
   color: #fff;
 }
 
-.fc-event.estado-confirmada { background: var(--ok); }
-.fc-event.estado-pendiente { background: var(--warn); }
+/* Reservas de suites: el color dice el tipo (Premium verde, Estándar azul); la pendiente va rayada con borde ámbar */
+.fc-event.estado-confirmada, .fc-event.estado-pendiente { --tipo-color: var(--ok); background: var(--tipo-color); }
+.fc-event.tipo-premium { --tipo-color: var(--premium); }
+.fc-event.tipo-estandar { --tipo-color: var(--estandar); }
+.fc-event.estado-pendiente {
+  background: repeating-linear-gradient(135deg, var(--tipo-color) 0 8px, color-mix(in srgb, var(--tipo-color) 55%, var(--surface)) 8px 16px);
+  box-shadow: inset 4px 0 0 var(--warn);
+}
 .fc-event.estado-cancelada { background: var(--neutral); text-decoration: line-through; }
+.cal-leyenda { display: flex; flex-wrap: wrap; gap: 12px; font-size: 0.8rem; color: var(--text-muted); align-items: center; }
+.cal-leyenda span { display: inline-flex; align-items: center; gap: 6px; }
+.cal-leyenda i { display: inline-block; width: 14px; height: 14px; border-radius: 3px; }
+.cal-leyenda .ley-premium { background: var(--premium); }
+.cal-leyenda .ley-estandar { background: var(--estandar); }
+.cal-leyenda .ley-pendiente { background: repeating-linear-gradient(135deg, var(--text-muted) 0 4px, transparent 4px 8px); box-shadow: inset 3px 0 0 var(--warn); }
 .fc-event.tipo-mesa { opacity: 0.85; }
 
 /* Feriados de la tabla Feriados: día de fondo violeta con el nombre */
