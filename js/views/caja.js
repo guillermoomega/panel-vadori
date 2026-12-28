@@ -66,11 +66,12 @@ const ViewCaja = (() => {
     return (n === null || n === undefined) ? "—" : Utils.formatMonto(n);
   }
 
-  // Monto de una diferencia: en rojo solo si abs(valor) >= DIFERENCIA_UMBRAL, si no, color de
+  // Monto de una diferencia: resaltado solo si abs(valor) >= DIFERENCIA_UMBRAL, si no, color de
   // texto normal (una diferencia de $12 no es un error grave). Pedido del usuario 2026-10-12.
+  // Negativa (falta) en rojo, positiva (sobra) en amarillo. Pedido del usuario 2026-12-28.
   function valDif(n) {
     if (n === null || n === undefined) return "—";
-    const clase = Math.abs(n) >= DIFERENCIA_UMBRAL ? "dif-roja" : "";
+    const clase = Math.abs(n) >= DIFERENCIA_UMBRAL ? (n > 0 ? "dif-amarilla" : "dif-roja") : "";
     return clase ? `<span class="${clase}">${Utils.formatMonto(n)}</span>` : Utils.formatMonto(n);
   }
 
@@ -83,6 +84,12 @@ const ViewCaja = (() => {
     return "mala";
   }
 
+  // Clase del chip de una diferencia que no es "ok": rojo si falta, amarillo si sobra, gris si es chica.
+  function claseDif(nivel, diff) {
+    if (nivel !== "mala") return "badge-neutral";
+    return diff > 0 ? "badge-diferencia-positiva" : "badge-diferencia";
+  }
+
   function badgeDiferenciaTotal(r) {
     // Diferencia_total viene de control_caja (fuente vs. usado de efectivo+tarjeta) y no sabe
     // nada de transferencias MP, que llegan por fuera de esos dos medios. Si hay transferencias
@@ -93,7 +100,7 @@ const ViewCaja = (() => {
     const nivel = nivelDif(diff);
     if (nivel === "sindata") return `<span class="badge badge-neutral">Diferencia no detectada</span>`;
     if (nivel === "ok") return `<span class="badge badge-ok">Caja cuadra${sufijo}</span>`;
-    const clase = nivel === "mala" ? "badge-diferencia" : "badge-neutral";
+    const clase = claseDif(nivel, diff);
     return `<span class="badge ${clase}">Diferencia caja ${Utils.formatMonto(diff)}${sufijo}</span>`;
   }
 
@@ -103,7 +110,7 @@ const ViewCaja = (() => {
     const nivel = nivelDif(diff);
     if (nivel === "sindata") return `<span class="badge badge-neutral">Sin comprobantes para comparar</span>`;
     if (nivel === "ok") return `<span class="badge badge-ok">Gastos coinciden con comprobantes</span>`;
-    const clase = nivel === "mala" ? "badge-diferencia" : "badge-neutral";
+    const clase = claseDif(nivel, diff);
     return `<span class="badge ${clase}">Gastos vs comprobantes: diferencia ${Utils.formatMonto(diff)}</span>`;
   }
 
@@ -116,7 +123,7 @@ const ViewCaja = (() => {
     const nivel = nivelDif(diff);
     if (nivel === "sindata") return `<span class="badge badge-neutral">Monto inicial sin dato para comparar</span>`;
     if (nivel === "ok") return `<span class="badge badge-ok">Inicial coincide con el cierre anterior</span>`;
-    const clase = nivel === "mala" ? "badge-diferencia" : "badge-neutral";
+    const clase = claseDif(nivel, diff);
     return `<span class="badge ${clase}">Inicial vs. cierre anterior: diferencia ${Utils.formatMonto(diff)}</span>`;
   }
 
@@ -164,7 +171,7 @@ const ViewCaja = (() => {
     if (contraRetiro && !r.depositos_efectivo) return `<span class="badge badge-diferencia">Retiro para depositar sin comprobante de depósito</span>`;
     const contra = contraRetiro ? "el retiro del arqueo" : "el efectivo contado";
     if (nivel === "ok") return `<span class="badge badge-ok">Depósito coincide con ${contra}</span>`;
-    const clase = nivel === "mala" ? "badge-diferencia" : "badge-neutral";
+    const clase = claseDif(nivel, diff);
     return `<span class="badge ${clase}">Depósito vs. ${contra}: diferencia ${Utils.formatMonto(diff)}</span>`;
   }
 
@@ -183,7 +190,7 @@ const ViewCaja = (() => {
     const nivel = nivelDif(diff);
     if (nivel === "sindata") return `<span class="badge badge-neutral">${sinDatoTxt}</span>`;
     if (nivel === "ok") return `<span class="badge badge-ok">${okTxt}</span>`;
-    const clase = nivel === "mala" ? "badge-diferencia" : "badge-neutral";
+    const clase = claseDif(nivel, diff);
     return `<span class="badge ${clase}">${difTxt}: diferencia ${Utils.formatMonto(diff)}</span>`;
   }
 

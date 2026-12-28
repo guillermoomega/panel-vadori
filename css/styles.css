@@ -501,10 +501,13 @@ body {
 .badge-neutral  { color: var(--neutral); background: var(--neutral-bg); }
 /* Badges de "diferencia" (montos que no cuadran) — rojo sobre blanco fijo, no sigue el tema claro/oscuro */
 .badge-diferencia { color: #b3261e; background: #ffffff; }
+/* Diferencia positiva (sobra plata): amarillo, también fijo */
+.badge-diferencia-positiva { color: #6b4400; background: #fde68a; }
 
 /* Monto de diferencia en rojo fuera de un badge (fila de conciliación, cierre de lote, etc.) —
    mismo rojo fijo que .badge-diferencia, aplicado solo si abs(valor) >= DIFERENCIA_UMBRAL (caja.js) */
 .dif-roja { color: #b3261e; }
+.dif-amarilla { color: var(--warn); font-weight: 600; }
 
 .card-help-text {
   color: var(--text-muted);
