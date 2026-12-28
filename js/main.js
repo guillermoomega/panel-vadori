@@ -16,6 +16,7 @@
     "reservas-mesa":    { area: "resto",          section: document.getElementById("view-reservas-mesa"),    render: ViewReservasMesa.render,    loaded: false },
     feriados:           { area: "resto",          section: document.getElementById("view-feriados"),         render: ViewConfigFeriados.render,  loaded: false },
     vouchers:           { area: "resto",          section: document.getElementById("view-vouchers"),         render: ViewConfigVouchers.render,  loaded: false },
+    "cupos-resto":      { area: "resto",          section: document.getElementById("view-cupos-resto"),      render: ViewConfigCuposResto.render, loaded: false },
     cargar:             { area: "administracion", section: document.getElementById("view-cargar"),           render: ViewCargar.render,          loaded: false },
     caja:               { area: "administracion", section: document.getElementById("view-caja"),             render: ViewCaja.render,            loaded: false },
     horas:              { area: "administracion", section: document.getElementById("view-horas"),            render: ViewHoras.render,           loaded: false },
@@ -34,7 +35,7 @@
   const NIVEL = { Personal: 0, Encargado: 1, Administrador: 2 };
   const NIVEL_SECCION = {
     caja: 1, horas: 1, resumen: 1, "cuenta-corriente": 1, mpago: 1,
-    cobros: 2, proveedores: 2, equipo: 2, feriados: 2, vouchers: 2, configuracion: 2
+    cobros: 2, proveedores: 2, equipo: 2, feriados: 2, vouchers: 2, "cupos-resto": 2, configuracion: 2
   };
   let nivel = NIVEL.Personal;
   const permitida = seccion => (NIVEL_SECCION[seccion] || 0) <= nivel;
