@@ -984,6 +984,17 @@ body {
   background: var(--bg);
 }
 .config-subseccion .section-title { margin-top: 0; }
+/* Títulos de las secciones de Configuración (tarifas, cupos, feriados, vouchers): franja de color, negrita y centrado */
+.config-section > .section-title,
+.config-subseccion > .section-title {
+  background: var(--accent);
+  color: var(--accent-contrast);
+  font-weight: 700;
+  text-align: center;
+  padding: 8px 12px;
+  border-radius: 8px;
+  margin: 0 0 10px;
+}
 
 .btn-peligro {
   background: var(--bad-bg);
