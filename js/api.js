@@ -81,6 +81,8 @@ const Api = (() => {
     pagar: (reserva_id) => post("/pagar", { reserva_id }),
     recibirMesa: (reserva_id) => post("/recibir", { reserva_id }),
     walkin: (turno, adultos, ninios) => post("/walkin", { turno, adultos, ninios }),
+    // Alta (accion crear) y edición (accion editar: fecha, hora, adultos, niños) de reservas de mesa
+    reservaMesa: (datos) => post("/mesa", datos),
     horas: (rango) => get("/horas", rango || {}),
     pagarHoras: (rango, excluidos, area) => post("/horas/pagar", { ...(rango || {}), excluidos: excluidos || [], ...(area ? { area } : {}) }),
     caja: (rango) => get("/caja", rango || {}),

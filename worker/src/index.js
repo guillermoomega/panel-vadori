@@ -12,7 +12,7 @@ const NIVEL = { Personal: 0, Encargado: 1, Administrador: 2 };
 // Todos los roles: operación diaria (Hoy, Ingresos, Estado, Calendario, Reservas de suites y de mesa, Cargar)
 const TODOS = new Set([
   "GET /ocupacion", "GET /hoy", "GET /limpieza", "GET /paquetes", "GET /cotizar", "GET /reserva/buscar",
-  "POST /asignar", "POST /estado-suite", "POST /pagar", "POST /recibir", "POST /walkin",
+  "POST /asignar", "POST /estado-suite", "POST /pagar", "POST /recibir", "POST /walkin", "POST /mesa",
   "POST /reserva/crear", "POST /reserva/multiple", "POST /reserva/editar",
   "POST /comprobante/cargar", "GET /comprobante/recientes", "POST /comprobante/editar",
   "GET /config/feriados", "GET /config/proveedores"
