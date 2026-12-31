@@ -4,6 +4,7 @@ const ViewReservaCrear = (() => {
 
   let listenersAttached = false;
   let unidadesDisponibles = [];
+  let ocupacionRango = { clave: "", suites: [] }; // reservas que tocan las fechas del formulario (panel/ocupacion)
   let paquetesDisponibles = [];
   let temporadasDisponibles = [];
   let resultadosBusqueda = [];
@@ -65,6 +66,10 @@ const ViewReservaCrear = (() => {
       }
       if (["reserva-checkout", "reserva-menus"].includes(ev.target.id)) {
         actualizarMedida();
+      }
+      if (["reserva-checkin", "reserva-checkout"].includes(ev.target.id)) {
+        actualizarOpcionesUnidad();
+        cargarOcupacion();
       }
       // Con 3 adultos en suite el costo de la estadía a medida es el de 3ra persona.
       if (ev.target.id === "reserva-adultos" && esMedidaSel()) {
@@ -128,14 +133,37 @@ const ViewReservaCrear = (() => {
     if (!tipoSel || !unidadSel) return;
     const tipo = tipoSel.value;
     const valorPrevio = unidadSel.value || unidadIdAnterior || "";
-    let opciones = unidadesDisponibles.filter(u => u.estado === "Lista" && u.tipo === tipo);
+    // Libres en las fechas del formulario (sin contar esta misma reserva al editar). Mientras no llegan las
+    // reservas de esas fechas se usa el estado de hoy; n8n igual rechaza una unidad tomada en esas fechas.
+    const ci = (document.getElementById("reserva-checkin") || {}).value || "";
+    const co = (document.getElementById("reserva-checkout") || {}).value || "";
+    const porFechas = ci && co && co > ci && ocupacionRango.clave === ci + "|" + co;
+    let opciones = porFechas
+      ? Utils.unidadesAsignables({ id: reservaEditId, checkin: ci, checkout: co, tipo_unidad: tipo }, unidadesDisponibles, ocupacionRango.suites)
+        .filter(o => !o.upgrade).map(o => o.unidad)
+      : unidadesDisponibles.filter(u => u.estado === "Lista" && u.tipo === tipo);
     if (unidadIdAnterior && !opciones.some(u => u.id === unidadIdAnterior)) {
       const actual = unidadesDisponibles.find(u => u.id === unidadIdAnterior && u.tipo === tipo);
       if (actual) opciones = [actual, ...opciones];
     }
+    const hoy = Utils.todayISO();
+    const texto = (u) => u.nombre + (porFechas && ci === hoy && u.estado && u.estado !== "Lista" ? ` — ${u.estado.toLowerCase()}` : "");
     unidadSel.innerHTML = `<option value="">Sin asignar (elegir después)</option>` +
-      opciones.map(u => `<option value="${Utils.escapeHtml(u.id)}">${Utils.escapeHtml(u.nombre)}</option>`).join("");
+      opciones.map(u => `<option value="${Utils.escapeHtml(u.id)}">${Utils.escapeHtml(texto(u))}</option>`).join("");
     if (opciones.some(u => u.id === valorPrevio)) unidadSel.value = valorPrevio;
+  }
+
+  async function cargarOcupacion() {
+    const ci = (document.getElementById("reserva-checkin") || {}).value || "";
+    const co = (document.getElementById("reserva-checkout") || {}).value || "";
+    if (!ci || !co || co <= ci || ocupacionRango.clave === ci + "|" + co) return;
+    try {
+      const d = await Api.ocupacion(ci, co);
+      ocupacionRango = { clave: ci + "|" + co, suites: d.suites || [] };
+    } catch (err) {
+      return;
+    }
+    actualizarOpcionesUnidad();
   }
 
   // Misma regla que el agente (cons_tarifas): temporada según el ingreso (o hoy), fuera de toda temporada = baja;
@@ -357,6 +385,7 @@ const ViewReservaCrear = (() => {
     form.querySelector("#reserva-observaciones").value = reserva.observaciones || "";
 
     actualizarOpcionesUnidad();
+    cargarOcupacion();
     // Sin esto quedaba elegido el paquete que hubiera en el formulario en vez del de la reserva.
     form.querySelector("#reserva-paquete").value = "";
     actualizarOpcionesPaquete();

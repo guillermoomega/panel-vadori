@@ -38,7 +38,16 @@ const ViewHoy = (() => {
         await handleWalkin(btnWalkinConfirmar);
         return;
       }
-      if (ev.target.closest(".card-asignar") || ev.target.closest(".card-walkin-form")) return;
+      const btnCambiar = ev.target.closest(".btn-cambiar-unidad");
+      if (btnCambiar) {
+        const bloque = btnCambiar.closest(".card-cambiar");
+        bloque.hidden = true;
+        const sel = bloque.nextElementSibling;
+        sel.hidden = false;
+        sel.querySelector(".select-unidad").focus();
+        return;
+      }
+      if (ev.target.closest(".card-asignar") || ev.target.closest(".card-cambiar") || ev.target.closest(".card-walkin-form")) return;
       const card = ev.target.closest(".card-clickable");
       if (!card) return;
       const detalle = card.querySelector(".card-detail");
@@ -107,10 +116,11 @@ const ViewHoy = (() => {
       select.focus();
       return;
     }
+    if (!Utils.confirmarCambioUnidad(btn, select)) return;
     const textoOriginal = btn.textContent;
     btn.disabled = true;
     select.disabled = true;
-    btn.textContent = "Asignando…";
+    btn.textContent = btn.dataset.unidadActual !== undefined ? "Cambiando…" : "Asignando…";
     try {
       const res = await Api.asignar(reservaId, unidadId);
       if (!res.ok) throw new Error(res.error || "No se pudo asignar la unidad.");
@@ -147,15 +157,7 @@ const ViewHoy = (() => {
       ? `<div class="card-detail" hidden>${filas.map(([label, val]) => `<div class="card-detail-label">${label}</div><div>${val}</div>`).join("")}</div>`
       : "";
 
-    const asignar = r.sin_asignar
-      ? `<div class="card-asignar">
-          <select class="select-unidad">
-            <option value="">Elegir unidad…</option>
-            ${Utils.opcionesUnidad(r, unidades, reservas)}
-          </select>
-          <button type="button" class="btn-asignar" data-reserva-id="${Utils.escapeHtml(r.id)}">Asignar</button>
-        </div>`
-      : "";
+    const asignar = Utils.bloqueAsignar(r, unidades, reservas);
 
     return `
       <div class="card${tieneDetalle ? " card-clickable" : ""}">
@@ -308,9 +310,10 @@ const ViewHoy = (() => {
       const horizonte = Utils.addDays(manana, 29); // ventana de 30 días desde mañana
       const [data, limpieza, rango] = await Promise.all([Api.hoy(), Api.limpieza(), Api.ocupacion(manana, horizonte)]);
       const unidades = limpieza.unidades || [];
-      // Reservas desde mañana: alcanzan para saber qué unidad está libre para un ingreso de hoy
-      // (las que salen hoy no se superponen).
-      const reservas = rango.suites || [];
+      // Reservas desde mañana más los ingresos de hoy: alcanzan para saber qué unidad está libre para un ingreso
+      // de hoy o para cambiar de unidad (las que salen hoy no se superponen).
+      const desdeManana = rango.suites || [];
+      const reservas = desdeManana.concat((data.checkins || []).filter(r => !desdeManana.some(o => o.id === r.id)));
       const mesasFuturas = (rango.mesas || []).filter(m => m.fecha >= manana);
       const checkinsActivos = (data.checkins || []).filter(r => r.estado !== "Cancelada");
       const checkoutsActivos = (data.checkouts || []).filter(r => r.estado !== "Cancelada");

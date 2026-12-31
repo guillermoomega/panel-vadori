@@ -53,7 +53,16 @@ const ViewCheckins = (() => {
         await handlePagar(btnPagar);
         return;
       }
-      if (ev.target.closest(".card-walkin-form") || ev.target.closest(".card-asignar") || ev.target.closest(".card-pagar")) return;
+      const btnCambiar = ev.target.closest(".btn-cambiar-unidad");
+      if (btnCambiar) {
+        const bloque = btnCambiar.closest(".card-cambiar");
+        bloque.hidden = true;
+        const sel = bloque.nextElementSibling;
+        sel.hidden = false;
+        sel.querySelector(".select-unidad").focus();
+        return;
+      }
+      if (ev.target.closest(".card-walkin-form") || ev.target.closest(".card-asignar") || ev.target.closest(".card-cambiar") || ev.target.closest(".card-pagar")) return;
       const card = ev.target.closest(".card-clickable");
       if (!card) return;
       const detalle = card.querySelector(".card-detail");
@@ -71,10 +80,11 @@ const ViewCheckins = (() => {
       select.focus();
       return;
     }
+    if (!Utils.confirmarCambioUnidad(btn, select)) return;
     const textoOriginal = btn.textContent;
     btn.disabled = true;
     select.disabled = true;
-    btn.textContent = "Asignando…";
+    btn.textContent = btn.dataset.unidadActual !== undefined ? "Cambiando…" : "Asignando…";
     try {
       const res = await Api.asignar(reservaId, unidadId);
       if (!res.ok) throw new Error(res.error || "No se pudo asignar la unidad.");
@@ -127,15 +137,7 @@ const ViewCheckins = (() => {
       ? `<div class="card-detail" hidden>${filas.map(([label, val]) => `<div class="card-detail-label">${label}</div><div>${val}</div>`).join("")}</div>`
       : "";
 
-    const asignar = r.sin_asignar
-      ? `<div class="card-asignar">
-          <select class="select-unidad">
-            <option value="">Elegir unidad…</option>
-            ${Utils.opcionesUnidad(r, unidades, reservas)}
-          </select>
-          <button type="button" class="btn-asignar" data-reserva-id="${Utils.escapeHtml(r.id)}">Asignar</button>
-        </div>`
-      : "";
+    const asignar = Utils.bloqueAsignar(r, unidades, reservas);
 
     return `
       <div class="card${tieneDetalle ? " card-clickable" : ""}">
@@ -190,13 +192,13 @@ const ViewCheckins = (() => {
         .filter(r => r.checkout >= desde && r.checkin <= hasta)
         .sort((a, b) => a.checkin.localeCompare(b.checkin) || (a.huesped || "").localeCompare(b.huesped || ""));
 
-      // Para ofrecer solo unidades libres hacen falta todas las reservas que tocan la estadía de cada ingreso
-      // sin asignar, que puede salirse del rango mostrado.
-      const sinAsignar = checkins.filter(r => r.sin_asignar && r.estado !== "Cancelada");
+      // Para ofrecer solo unidades libres hacen falta todas las reservas que tocan la estadía de cada reserva
+      // con selector (sin asignar o para cambiar de unidad), que puede salirse del rango mostrado.
+      const conSelector = checkins.filter(r => r.estado !== "Cancelada");
       let reservas = data.suites || [];
-      if (sinAsignar.length) {
-        const ini = sinAsignar.reduce((m, r) => (r.checkin < m ? r.checkin : m), desde);
-        const fin = sinAsignar.reduce((m, r) => (r.checkout && r.checkout > m ? r.checkout : m), hasta);
+      if (conSelector.length) {
+        const ini = conSelector.reduce((m, r) => (r.checkin < m ? r.checkin : m), desde);
+        const fin = conSelector.reduce((m, r) => (r.checkout && r.checkout > m ? r.checkout : m), hasta);
         if (ini < desde || fin > hasta) reservas = (await Api.ocupacion(ini, fin)).suites || [];
       }
 

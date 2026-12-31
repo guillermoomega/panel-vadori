@@ -233,6 +233,23 @@ body {
   cursor: pointer;
 }
 .btn-asignar:disabled { opacity: 0.6; cursor: default; }
+.card-asignar[hidden], .card-cambiar[hidden] { display: none; }
+
+.card-cambiar {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+
+.btn-cambiar-unidad {
+  background: none;
+  color: var(--accent);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 6px 14px;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
 
 .card-nota {
   display: flex;

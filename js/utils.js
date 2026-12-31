@@ -149,9 +149,43 @@ const Utils = (() => {
     }).join("");
   }
 
+  // Selector de unidad de una tarjeta de reserva: "Asignar" si está sin unidad; si ya tiene una y todavía no salió,
+  // botón "Cambiar unidad" que abre el selector con las otras unidades libres en esas fechas (n8n panel_asignar:
+  // si el huésped ya está alojado, la unidad que deja queda Lista).
+  function bloqueAsignar(r, unidades, reservas) {
+    const id = escapeHtml(r.id);
+    if (r.sin_asignar) {
+      return `<div class="card-asignar">
+          <select class="select-unidad">
+            <option value="">Elegir unidad…</option>
+            ${opcionesUnidad(r, unidades, reservas)}
+          </select>
+          <button type="button" class="btn-asignar" data-reserva-id="${id}">Asignar</button>
+        </div>`;
+    }
+    if (r.estado === "Cancelada" || !r.unidad_id || !r.checkout || r.checkout <= todayISO()) return "";
+    const otras = unidades.filter(u => u.id !== r.unidad_id);
+    return `<div class="card-cambiar"><button type="button" class="btn-cambiar-unidad">Cambiar unidad</button></div>
+        <div class="card-asignar" hidden>
+          <select class="select-unidad">
+            <option value="">Nueva unidad…</option>
+            ${opcionesUnidad(r, otras, reservas)}
+          </select>
+          <button type="button" class="btn-asignar" data-reserva-id="${id}" data-unidad-actual="${escapeHtml(r.unidad || "la actual")}">Cambiar</button>
+        </div>`;
+  }
+
+  // Al cambiar la unidad de una reserva ya asignada se pide confirmación; devuelve false si se canceló.
+  function confirmarCambioUnidad(btn, select) {
+    const actual = btn.dataset.unidadActual;
+    if (actual === undefined) return true;
+    const nueva = select.options[select.selectedIndex].textContent.replace(/ — .*$/, "").trim();
+    return confirm(`¿Cambiar la unidad de esta reserva de ${actual} a ${nueva}?\n\nSi el huésped ya está alojado, ${actual} queda Lista.`);
+  }
+
   return {
     todayISO, addDays, fechaLarga, fechaCorta, fechaAbrev, fechaCortaConDia, rangoFechas, camaLabel,
-    unidadesAsignables, opcionesUnidad,
+    unidadesAsignables, opcionesUnidad, bloqueAsignar, confirmarCambioUnidad,
     estadoReservaSuite, badgeClaseReserva,
     badgeClaseLimpieza, claseCardLimpieza,
     escapeHtml, formatMonto, tipoUnidadLabel
