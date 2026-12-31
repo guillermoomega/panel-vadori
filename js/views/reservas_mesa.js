@@ -83,14 +83,18 @@ const ViewReservasMesa = (() => {
   function totalPersonasDias(dias) {
     return dias.reduce((acc, d) => ({
       personas: acc.personas + d.personas,
-      ninios: acc.ninios + d.ninios
-    }), { personas: 0, ninios: 0 });
+      ninios: acc.ninios + d.ninios,
+      mesas: acc.mesas + d.mesas.length
+    }), { personas: 0, ninios: 0, mesas: 0 });
   }
+
+  // Cantidad de reservas (mesas): "1 mesa" / "N mesas"
+  const txtMesas = n => `${n} ${n === 1 ? "mesa" : "mesas"}`;
 
   function tituloReservas(base, dias) {
     if (!dias.length) return base;
-    const { personas, ninios } = totalPersonasDias(dias);
-    return `${base} · ${personas} pers.${ninios ? ` · ${ninios} niños` : ""}`;
+    const { personas, ninios, mesas } = totalPersonasDias(dias);
+    return `${base} · ${personas} pers.${ninios ? ` · ${ninios} niños` : ""} · ${txtMesas(mesas)}`;
   }
 
   function filaReservaDetalle(m) {
@@ -123,7 +127,7 @@ const ViewReservasMesa = (() => {
             <div class="card-title">${esc(Utils.fechaAbrev(d.fecha))} <span class="card-info-icon">ⓘ</span></div>
           </div>
           <div class="card-meta">
-            <div class="card-hora">${d.personas} pers.${d.ninios ? ` · ${d.ninios} niños` : ""}</div>
+            <div class="card-hora">${d.personas} pers.${d.ninios ? ` · ${d.ninios} niños` : ""} · ${txtMesas(d.mesas.length)}</div>
           </div>
         </div>
         ${detalle}
