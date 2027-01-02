@@ -1101,36 +1101,3 @@ body {
 .mp-total-bar .btn-link {
   color: var(--accent-contrast);
 }
-
-/* --- Filtros de Ingresos (estado y pago) --- */
-
-.filtros-reserva {
-  display: flex;
-  gap: 8px;
-  margin: 0 4px 12px;
-}
-
-.filtros-reserva label {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  font-size: 0.8rem;
-  color: var(--text-muted);
-}
-
-.filtros-reserva select {
-  background: var(--bg);
-  color: var(--text);
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  padding: 7px 8px;
-  font-size: 0.85rem;
-}
-
-.filtros-resumen {
-  margin: 0 4px 10px;
-  font-size: 0.8rem;
-  color: var(--text-muted);
-}

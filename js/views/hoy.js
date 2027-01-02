@@ -175,7 +175,6 @@ const ViewHoy = (() => {
           </div>
           <div class="card-meta">
             <span class="badge ${Utils.badgeClaseReserva(estado)}">${Utils.escapeHtml(estado || "—")}</span>
-            ${estado !== "Cancelada" ? `<div class="badge-pagado"><span class="badge ${r.pagado ? "badge-ok" : "badge-neutral"}">${r.pagado ? "Pagado" : "Sin pagar"}</span></div>` : ""}
           </div>
         </div>
         ${detalle}

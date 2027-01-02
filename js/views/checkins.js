@@ -5,11 +5,6 @@ const ViewCheckins = (() => {
   let rangoModo = "semana"; // 'semana' | 'mes' | 'personalizado'
   let diasPersonalizado = 14;
   let listenersAttached = false;
-  // Filtros de la lista (se aplican sobre lo ya cargado, sin volver a pedir datos)
-  let filtroEstado = "todos"; // 'todos' | un estado de Reservas_Suites
-  let filtroPago = "todos";   // 'todos' | 'pagado' | 'sin_pagar'
-  let ultimo = null;          // { checkins, unidades, reservas } de la última carga
-  const ESTADOS_FIJOS = ["Confirmada", "Pendiente", "Cancelada"];
 
   function calcularRango(modo, dias) {
     const desde = Utils.todayISO();
@@ -21,13 +16,6 @@ const ViewCheckins = (() => {
   function attachListeners() {
     if (listenersAttached) return;
     listenersAttached = true;
-    elContent().addEventListener("change", (ev) => {
-      const sel = ev.target.closest(".filtro-reserva");
-      if (!sel) return;
-      if (sel.name === "estado") filtroEstado = sel.value;
-      if (sel.name === "pago") filtroPago = sel.value;
-      pintar();
-    });
     elContent().addEventListener("click", async (ev) => {
       const btnRango = ev.target.closest(".rango-tab");
       if (btnRango) {
@@ -199,53 +187,6 @@ const ViewCheckins = (() => {
       </div>`;
   }
 
-  function toolbarFiltros(checkins) {
-    // Estados fijos + cualquier otro que traigan los datos (por si se agregan estados nuevos en Airtable)
-    const estados = [...ESTADOS_FIJOS];
-    for (const r of checkins) {
-      const e = Utils.estadoReservaSuite(r);
-      if (e && !estados.includes(e)) estados.push(e);
-    }
-    const opt = (valor, texto, actual) => `<option value="${Utils.escapeHtml(valor)}"${valor === actual ? " selected" : ""}>${Utils.escapeHtml(texto)}</option>`;
-    return `
-      <div class="filtros-reserva">
-        <label>Estado
-          <select class="filtro-reserva" name="estado">
-            ${opt("todos", "Todos", filtroEstado)}${estados.map(e => opt(e, e, filtroEstado)).join("")}
-          </select>
-        </label>
-        <label>Pago
-          <select class="filtro-reserva" name="pago">
-            ${opt("todos", "Todos", filtroPago)}${opt("pagado", "Pagado", filtroPago)}${opt("sin_pagar", "Sin pagar", filtroPago)}
-          </select>
-        </label>
-      </div>`;
-  }
-
-  function pasaFiltros(r) {
-    const estado = Utils.estadoReservaSuite(r);
-    if (filtroEstado !== "todos" && estado !== filtroEstado) return false;
-    // "Sin pagar" sigue el mismo criterio que la etiqueta de la tarjeta: las canceladas no cuentan
-    if (filtroPago === "pagado" && !r.pagado) return false;
-    if (filtroPago === "sin_pagar" && (r.pagado || estado === "Cancelada")) return false;
-    return true;
-  }
-
-  function pintar() {
-    if (!ultimo) return;
-    const { checkins, unidades, reservas } = ultimo;
-    const visibles = checkins.filter(pasaFiltros);
-    const grupos = agruparPorDia(visibles);
-    const filtrando = filtroEstado !== "todos" || filtroPago !== "todos";
-    const resumen = filtrando ? `<div class="filtros-resumen">${visibles.length} de ${checkins.length} reservas</div>` : "";
-    const contenido = grupos.length
-      ? grupos.map(([fecha, items]) =>
-          `<div class="section-title">${Utils.escapeHtml(Utils.fechaLarga(fecha))}</div>${items.map(r => cardCheckin(r, unidades, reservas)).join("")}`
-        ).join("")
-      : `<div class="empty-msg">${filtrando ? "Ninguna reserva con esos filtros en este período." : "Sin ingresos en este período."}</div>`;
-    elContent().innerHTML = toolbarRango() + toolbarFiltros(checkins) + resumen + contenido;
-  }
-
   async function render() {
     attachListeners();
     elEstado().textContent = "Cargando…";
@@ -268,9 +209,15 @@ const ViewCheckins = (() => {
         if (ini < desde || fin > hasta) reservas = (await Api.ocupacion(ini, fin)).suites || [];
       }
 
-      ultimo = { checkins, unidades, reservas };
+      const grupos = agruparPorDia(checkins);
+      const contenido = grupos.length
+        ? grupos.map(([fecha, items]) =>
+            `<div class="section-title">${Utils.escapeHtml(Utils.fechaLarga(fecha))}</div>${items.map(r => cardCheckin(r, unidades, reservas)).join("")}`
+          ).join("")
+        : `<div class="empty-msg">Sin ingresos en este período.</div>`;
+
       elEstado().textContent = "";
-      pintar();
+      elContent().innerHTML = toolbarRango() + contenido;
     } catch (err) {
       elEstado().textContent = err.message;
       elEstado().classList.add("error");
