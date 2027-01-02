@@ -415,6 +415,7 @@ const ViewReservaCrear = (() => {
     form.querySelector("#reserva-checkin").value = reserva.checkin || "";
     form.querySelector("#reserva-checkout").value = reserva.checkout || "";
     form.querySelector("#reserva-adultos").value = reserva.adultos || 2;
+    opcionesEstadoEdicion(true);
     form.querySelector("#reserva-estado").value = reserva.estado || "Pendiente";
     form.querySelector("#reserva-telefono").value = reserva.telefono || "";
     actualizarOpcionesCama(reserva.tipo_cama || "");
@@ -441,6 +442,23 @@ const ViewReservaCrear = (() => {
     form.scrollIntoView({ behavior: "smooth", block: "start" });
   }
 
+  // Alojado y Finalizada solo al editar: al crear, la reserva arranca Pendiente o Confirmada (o Cancelada).
+  // Se agregan y quitan (no hidden) porque Safari de iOS no oculta <option hidden>.
+  function opcionesEstadoEdicion(editando) {
+    const sel = document.getElementById("reserva-estado");
+    if (!sel) return;
+    sel.querySelectorAll("option[data-solo-edicion]").forEach(o => o.remove());
+    if (!editando) return;
+    const cancelada = sel.querySelector('option[value="Cancelada"]');
+    for (const est of ["Alojado", "Finalizada"]) {
+      const o = document.createElement("option");
+      o.value = est;
+      o.textContent = est;
+      o.dataset.soloEdicion = "1";
+      sel.insertBefore(o, cancelada);
+    }
+  }
+
   function salirModoEdicion() {
     modoEdicion = false;
     reservaEditId = null;
@@ -452,6 +470,7 @@ const ViewReservaCrear = (() => {
 
     const form = document.getElementById("reserva-crear-form");
     if (form) {
+      opcionesEstadoEdicion(false);
       form.reset();
       form.querySelector(".btn-crear-reserva").textContent = "Crear reserva";
       const titulo = document.getElementById("reserva-form-titulo");
@@ -751,6 +770,8 @@ const ViewReservaCrear = (() => {
               <option value="todos" selected>Todos</option>
               <option value="Confirmada">Confirmada</option>
               <option value="Pendiente">Pendiente</option>
+              <option value="Alojado">Alojado</option>
+              <option value="Finalizada">Finalizada</option>
               <option value="Cancelada">Cancelada</option>
             </select>
           </div>

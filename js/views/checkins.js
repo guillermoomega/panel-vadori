@@ -43,6 +43,11 @@ const ViewCheckins = (() => {
         render();
         return;
       }
+      const btnLlegada = ev.target.closest(".btn-llegada");
+      if (btnLlegada) {
+        await Utils.manejarLlegada(btnLlegada, render);
+        return;
+      }
       const btnAsignar = ev.target.closest(".btn-asignar");
       if (btnAsignar) {
         await handleAsignar(btnAsignar);
@@ -161,6 +166,7 @@ const ViewCheckins = (() => {
         </div>
         ${detalle}
         ${asignar}
+        ${Utils.bloqueLlegada(r)}
         ${(!r.pagado && estado !== "Cancelada") ? `<div class="card-pagar"><button type="button" class="btn-pagar" data-reserva-id="${Utils.escapeHtml(r.id)}">Marcar como pagado</button></div>` : ""}
       </div>`;
   }

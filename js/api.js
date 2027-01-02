@@ -77,6 +77,7 @@ const Api = (() => {
     hoy: () => get("/hoy"),
     limpieza: () => get("/limpieza"),
     asignar: (reserva_id, unidad_id) => post("/asignar", { reserva_id, unidad_id }),
+    llegada: async (reserva_id, accion) => post("/llegada", { reserva_id, accion, email: await emailPanel() }),
     cambiarEstadoUnidad: async (unidad_id, estado) => post("/estado-suite", { unidad_id, estado, email: await emailPanel() }),
     pagar: (reserva_id) => post("/pagar", { reserva_id }),
     recibirMesa: (reserva_id) => post("/recibir", { reserva_id }),

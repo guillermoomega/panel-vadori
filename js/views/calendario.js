@@ -12,6 +12,8 @@ const ViewCalendario = (() => {
   function claseEstadoReserva(estado) {
     const map = {
       "Confirmada": "estado-confirmada",
+      "Alojado": "estado-confirmada",
+      "Finalizada": "estado-confirmada",
       "Recibida": "estado-confirmada",
       "Pendiente": "estado-pendiente",
       "Cancelada": "estado-cancelada"

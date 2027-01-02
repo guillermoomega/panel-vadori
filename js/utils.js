@@ -54,13 +54,16 @@ const Utils = (() => {
   }
 
   // Estado real de la reserva de suite: Pendiente (espera pago de seña), Confirmada (seña pagada
-  // o salteada con vvs272) o Cancelada. Se muestra tal cual viene de Airtable, sin estados derivados.
+  // o salteada con vvs272), Alojado (el equipo marcó "Llegó"), Finalizada (18:00 del día de salida)
+  // o Cancelada. Se muestra tal cual viene de Airtable, sin estados derivados.
   function estadoReservaSuite(reserva) {
     return reserva.estado;
   }
 
   const BADGE_RESERVA = {
     "Confirmada": "badge-ok",
+    "Alojado": "badge-ok",
+    "Finalizada": "badge-neutral",
     "Recibida": "badge-ok",
     "Pendiente": "badge-warn",
     "Cancelada": "badge-neutral"
@@ -200,6 +203,36 @@ const Utils = (() => {
     return `<div class="card-sub card-consumos">🍽 Consumos pendientes: ${escapeHtml(formatMonto(r.consumos_resto))} · Total a cobrar ${escapeHtml(formatMonto(r.total_a_cobrar))}</div>`;
   }
 
+  // Botón "Llegó" (Confirmada con unidad, de su ingreso a su salida) o "Deshacer llegada" (Alojado).
+  // n8n panel_llegada: Llegó pasa la reserva a Alojado y la unidad a ocupada; Deshacer la vuelve a Confirmada.
+  function bloqueLlegada(r) {
+    const hoy = todayISO();
+    const id = escapeHtml(r.id);
+    if (r.estado === "Alojado") {
+      return `<div class="card-pagar"><button type="button" class="btn-secundario btn-llegada" data-reserva-id="${id}" data-accion="deshacer">Deshacer llegada</button></div>`;
+    }
+    if (r.estado !== "Confirmada" || !r.checkin || r.checkin > hoy || (r.checkout && r.checkout < hoy)) return "";
+    if (r.sin_asignar) return "";
+    return `<div class="card-pagar"><button type="button" class="btn-pagar btn-llegada" data-reserva-id="${id}" data-accion="llego">Llegó</button></div>`;
+  }
+
+  async function manejarLlegada(btn, alTerminar) {
+    const deshacer = btn.dataset.accion === "deshacer";
+    if (deshacer && !confirm("¿Deshacer la llegada? La reserva vuelve a Confirmada (la unidad queda como está).")) return;
+    const textoOriginal = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = deshacer ? "Deshaciendo…" : "Marcando…";
+    try {
+      const res = await Api.llegada(btn.dataset.reservaId, btn.dataset.accion);
+      if (!res.ok) throw new Error(res.error || "No se pudo marcar la llegada.");
+      await alTerminar();
+    } catch (err) {
+      btn.disabled = false;
+      btn.textContent = textoOriginal;
+      alert(err.message);
+    }
+  }
+
   // Al cambiar la unidad de una reserva ya asignada se pide confirmación; devuelve false si se canceló.
   function confirmarCambioUnidad(btn, select) {
     const actual = btn.dataset.unidadActual;
@@ -210,7 +243,7 @@ const Utils = (() => {
 
   return {
     todayISO, addDays, fechaLarga, fechaCorta, fechaAbrev, fechaCortaConDia, rangoFechas, camaLabel,
-    unidadesAsignables, opcionesUnidad, bloqueAsignar, confirmarCambioUnidad,
+    unidadesAsignables, opcionesUnidad, bloqueAsignar, confirmarCambioUnidad, bloqueLlegada, manejarLlegada,
     estadoReservaSuite, badgeClaseReserva,
     badgeClaseLimpieza, claseCardLimpieza,
     escapeHtml, formatMonto, tipoUnidadLabel,

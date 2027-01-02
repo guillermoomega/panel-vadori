@@ -155,7 +155,7 @@ const ViewCobros = (() => {
     const est = (c.registro && c.registro.estado) || "";
     if (c.tipo === "saldo") return est.includes("saldo pagado");
     if (c.tipo === "voucher") return est === "Pagado";
-    return est === "Confirmada" || est === "Recibida";
+    return ["Confirmada", "Alojado", "Finalizada", "Recibida"].includes(est);
   }
 
   function renderContent(data) {

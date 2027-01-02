@@ -10,6 +10,11 @@ const ViewHoy = (() => {
     if (listenersAttached) return;
     listenersAttached = true;
     elContent().addEventListener("click", async (ev) => {
+      const btnLlegada = ev.target.closest(".btn-llegada");
+      if (btnLlegada) {
+        await Utils.manejarLlegada(btnLlegada, render);
+        return;
+      }
       const btnAsignar = ev.target.closest(".btn-asignar");
       if (btnAsignar) {
         await handleAsignar(btnAsignar);
@@ -47,7 +52,7 @@ const ViewHoy = (() => {
         sel.querySelector(".select-unidad").focus();
         return;
       }
-      if (ev.target.closest(".card-asignar") || ev.target.closest(".card-cambiar") || ev.target.closest(".card-walkin-form")) return;
+      if (ev.target.closest(".card-asignar") || ev.target.closest(".card-cambiar") || ev.target.closest(".card-walkin-form") || ev.target.closest(".card-pagar")) return;
       const card = ev.target.closest(".card-clickable");
       if (!card) return;
       const detalle = card.querySelector(".card-detail");
@@ -179,6 +184,7 @@ const ViewHoy = (() => {
         </div>
         ${detalle}
         ${asignar}
+        ${Utils.bloqueLlegada(r)}
       </div>`;
   }
 
