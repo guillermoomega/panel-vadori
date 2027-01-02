@@ -129,6 +129,7 @@ const ViewCheckins = (() => {
     if (r.paquete) filas.push(["Paquete", Utils.escapeHtml(r.paquete)]);
     if (r.costo !== null && r.costo !== undefined) filas.push(["Costo", Utils.escapeHtml(Utils.formatMonto(r.costo))]);
     if (r.monto_sena) filas.push(["Seña", Utils.escapeHtml(Utils.formatMonto(r.monto_sena))]);
+    filas.push(...Utils.filasCobro(r));
     if (r.tipo_cama) filas.push(["Tipo de cama", Utils.escapeHtml(r.tipo_cama)]);
     if (r.observaciones && r.observaciones.trim()) filas.push(["Observaciones", Utils.escapeHtml(r.observaciones)]);
 
@@ -151,6 +152,7 @@ const ViewCheckins = (() => {
             <div class="card-sub">${Utils.escapeHtml(Utils.rangoFechas(r.checkin, r.checkout))}</div>
             <div class="card-sub">${sub}</div>
             ${llegada}
+            ${Utils.lineaConsumos(r)}
           </div>
           <div class="card-meta">
             <span class="badge ${Utils.badgeClaseReserva(estado)}">${Utils.escapeHtml(estado || "—")}</span>

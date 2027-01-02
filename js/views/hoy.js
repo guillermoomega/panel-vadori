@@ -149,6 +149,7 @@ const ViewHoy = (() => {
     if (r.paquete) filas.push(["Paquete", Utils.escapeHtml(r.paquete)]);
     if (r.costo !== null && r.costo !== undefined) filas.push(["Costo", Utils.escapeHtml(Utils.formatMonto(r.costo))]);
     if (r.monto_sena) filas.push(["Seña", Utils.escapeHtml(Utils.formatMonto(r.monto_sena))]);
+    filas.push(...Utils.filasCobro(r));
     if (r.tipo_cama) filas.push(["Tipo de cama", Utils.escapeHtml(r.tipo_cama)]);
     if (r.observaciones && r.observaciones.trim()) filas.push(["Observaciones", Utils.escapeHtml(r.observaciones)]);
 
@@ -170,6 +171,7 @@ const ViewHoy = (() => {
             <div class="card-title">${Utils.escapeHtml(r.huesped || "Sin nombre")}${tieneDetalle ? ' <span class="card-info-icon">ⓘ</span>' : ""}</div>
             <div class="card-sub">${sub}</div>
             ${llegada}
+            ${Utils.lineaConsumos(r)}
           </div>
           <div class="card-meta">
             <span class="badge ${Utils.badgeClaseReserva(estado)}">${Utils.escapeHtml(estado || "—")}</span>

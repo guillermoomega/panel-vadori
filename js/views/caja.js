@@ -400,6 +400,29 @@ const ViewCaja = (() => {
       </div>`;
   }
 
+  // Consumos del restaurante cargados a suites que todavía no se cobraron (Timoniere → Reservas_Suites.Consumos_resto).
+  // No depende del período: son todos los pendientes de reservas no canceladas.
+  function consumosSuitesHtml(data) {
+    const lista = data.consumos_pendientes || [];
+    if (!lista.length) return "";
+    const filas = lista.map(c => {
+      const lineas = String(c.consumos_detalle || "").split("\n").map(l => l.trim()).filter(l => l && !/\(cobrado\)$/.test(l));
+      const sub = [c.unidad || "Sin asignar", Utils.rangoFechas(c.checkin, c.checkout)].filter(Boolean).map(Utils.escapeHtml).join(" · ");
+      return `
+      <div class="card-row">
+        <div class="card-sub"><strong>${Utils.escapeHtml(c.huesped || "Sin nombre")}</strong> · ${sub}${c.pagado ? "" : ' · <span class="badge badge-neutral">Estadía sin pagar</span>'}</div>
+        <div class="txt-consumos"><strong>${val(c.consumos_resto)}</strong></div>
+      </div>${lineas.length ? `<div class="consumos-lineas">${lineas.map(Utils.escapeHtml).join("<br>")}</div>` : ""}`;
+    }).join("");
+    return `
+      <div class="section-title">🍽 Consumos de suites sin cobrar</div>
+      <div class="estado-msg" style="padding-top: 0;">Mesas del restaurante cargadas a la estadía que todavía no se cobraron (todas, no solo las del período).</div>
+      <div class="card card-consumos-caja">
+        ${filas}
+        <div class="card-row"><div class="card-sub"><strong>Total</strong></div><div class="txt-consumos"><strong>${val(data.consumos_pendientes_total)}</strong></div></div>
+      </div>`;
+  }
+
   function renderContent(data) {
     const reportesHtml = data.reportes.length
       ? data.reportes.map(cardReporte).join("")
@@ -418,6 +441,7 @@ const ViewCaja = (() => {
         ${rangoOverride ? `<button type="button" id="caja-btn-reset" class="btn-link">Por defecto</button>` : ""}
       </div>
 
+      ${consumosSuitesHtml(data)}
       <div class="section-title">Reportes de caja</div>
       <div class="estado-msg" style="padding-top: 0;">Corresponden únicamente a la caja principal (Caja GV) — no incluyen otras cajas del predio.</div>
       ${reportesHtml}

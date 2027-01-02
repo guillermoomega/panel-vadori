@@ -380,6 +380,19 @@ body {
   margin-top: 2px;
 }
 .card-llegada { color: var(--accent); font-weight: 600; }
+/* Consumos del restaurante cargados a la estadía sin cobrar */
+.card-consumos {
+  display: inline-block;
+  margin-top: 4px;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: var(--warn-bg);
+  color: var(--warn);
+  font-weight: 600;
+}
+.txt-consumos { color: var(--warn); }
+.consumos-lineas { font-size: 0.82rem; color: var(--text-muted); margin: 2px 0 6px; }
+.card-consumos-caja { border-left: 3px solid var(--warn); }
 
 .card-meta {
   text-align: right;

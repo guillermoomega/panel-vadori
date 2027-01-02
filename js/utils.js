@@ -175,6 +175,31 @@ const Utils = (() => {
         </div>`;
   }
 
+  // Consumos del restaurante cargados a la estadía (Timoniere → Reservas_Suites.Consumos_resto) que todavía no se cobraron.
+  function tieneConsumos(r) {
+    return Number(r.consumos_resto) > 0 && r.estado !== "Cancelada";
+  }
+
+  // Filas de cobro para el detalle de la tarjeta: saldo de la estadía, consumos pendientes (con el detalle por mesa) y total.
+  function filasCobro(r) {
+    if (r.estado === "Cancelada") return [];
+    const filas = [];
+    if (r.saldo_estadia !== null && r.saldo_estadia !== undefined) filas.push(["Estadía (saldo)", escapeHtml(formatMonto(r.saldo_estadia))]);
+    if (tieneConsumos(r)) {
+      const lineas = String(r.consumos_detalle || "").split("\n").map((l) => l.trim()).filter((l) => l && !/\(cobrado\)$/.test(l));
+      filas.push(["Consumos resto", `<strong class="txt-consumos">${escapeHtml(formatMonto(r.consumos_resto))}</strong>` +
+        (lineas.length ? `<div class="consumos-lineas">${lineas.map(escapeHtml).join("<br>")}</div>` : "")]);
+      filas.push(["Total a cobrar", `<strong>${escapeHtml(formatMonto(r.total_a_cobrar))}</strong>`]);
+    }
+    return filas;
+  }
+
+  // Línea resaltada en la tarjeta (visible sin abrir el detalle) cuando hay consumos pendientes.
+  function lineaConsumos(r) {
+    if (!tieneConsumos(r)) return "";
+    return `<div class="card-sub card-consumos">🍽 Consumos pendientes: ${escapeHtml(formatMonto(r.consumos_resto))} · Total a cobrar ${escapeHtml(formatMonto(r.total_a_cobrar))}</div>`;
+  }
+
   // Al cambiar la unidad de una reserva ya asignada se pide confirmación; devuelve false si se canceló.
   function confirmarCambioUnidad(btn, select) {
     const actual = btn.dataset.unidadActual;
@@ -188,6 +213,7 @@ const Utils = (() => {
     unidadesAsignables, opcionesUnidad, bloqueAsignar, confirmarCambioUnidad,
     estadoReservaSuite, badgeClaseReserva,
     badgeClaseLimpieza, claseCardLimpieza,
-    escapeHtml, formatMonto, tipoUnidadLabel
+    escapeHtml, formatMonto, tipoUnidadLabel,
+    tieneConsumos, filasCobro, lineaConsumos
   };
 })();

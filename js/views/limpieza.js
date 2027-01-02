@@ -15,6 +15,8 @@ const ViewLimpieza = (() => {
     for (const r of reservas) {
       if (!r.unidad_id || !r.checkin || !r.checkout || r.checkin > hoy || r.checkout < hoy) continue;
       const m = mapa[r.unidad_id] || (mapa[r.unidad_id] = {});
+      // Consumos del restaurante sin cobrar de quien está o sale hoy (no de quien recién llega a la unidad)
+      if (Utils.tieneConsumos(r) && r.checkin < hoy) { m.consumos = (m.consumos || 0) + Number(r.consumos_resto); m.consumosDetalle = [m.consumosDetalle, r.consumos_detalle].filter(Boolean).join("\n"); }
       if (r.checkout === hoy) m.sale = r.nombre;
       else if (r.checkin === hoy) m.llega = r.nombre;
       else m.enCurso = r.nombre;
@@ -48,6 +50,7 @@ const ViewLimpieza = (() => {
     if (h.sale) partes.push(`Sale hoy: ${Utils.escapeHtml(h.sale)}`);
     if (h.llega) partes.push(`Llega hoy: ${Utils.escapeHtml(h.llega)}`);
     if (h.enCurso && u.estado !== "ocupada") partes.push(`Reservada: ${Utils.escapeHtml(h.enCurso)}`);
+    if (h.consumos) partes.push(`<span class="txt-consumos" title="${Utils.escapeHtml(h.consumosDetalle || "")}">🍽 Consumos pendientes: ${Utils.escapeHtml(Utils.formatMonto(h.consumos))}</span>`);
     return partes.length ? `<div class="unidad-mov">${partes.join("<br>")}</div>` : "";
   }
 

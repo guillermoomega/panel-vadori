@@ -34,13 +34,19 @@ const ViewCalendario = (() => {
       const unidad = r.sin_asignar
         ? (Utils.tipoUnidadLabel(r.tipo_unidad) || "Sin asignar")
         : (r.unidad || "?");
+      // 🍽 = consumos del restaurante cargados a la estadía sin cobrar; el detalle va en el tooltip
+      const consumos = Utils.tieneConsumos(r);
       return {
         id: "suite-" + r.id,
-        title: `${r.huesped || "Sin nombre"} · ${unidad}`,
+        title: `${consumos ? "🍽 " : ""}${r.huesped || "Sin nombre"} · ${unidad}`,
         start: r.checkin,
         end: r.checkout,
         allDay: true,
-        classNames: [claseEstadoReserva(estado), claseTipo(r)].filter(Boolean)
+        classNames: [claseEstadoReserva(estado), claseTipo(r)].filter(Boolean),
+        extendedProps: consumos
+          ? { tooltip: `Consumos pendientes: ${Utils.formatMonto(r.consumos_resto)} · Total a cobrar ${Utils.formatMonto(r.total_a_cobrar)}` +
+              (r.consumos_detalle ? "\n" + r.consumos_detalle : "") }
+          : {}
       };
     });
   }
@@ -109,7 +115,8 @@ const ViewCalendario = (() => {
       firstDay: 1,
       validRange: { start: Utils.todayISO() },
       events: cargarRango,
-      eventDisplay: "block"
+      eventDisplay: "block",
+      eventDidMount: (info) => { if (info.event.extendedProps.tooltip) info.el.title = info.event.extendedProps.tooltip; }
     });
     calendar.render();
   }
