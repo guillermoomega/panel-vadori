@@ -892,6 +892,7 @@ body {
 .form-field[hidden] { display: none; }
 .reserva-buscar-fila .form-field { flex: 1; }
 .reserva-buscar-fila .form-field.reserva-buscar-salida { flex: 0 0 auto; }
+.reserva-buscar-item .badge { margin-left: 4px; vertical-align: middle; }
 
 .btn-secundario {
   background: var(--bg);

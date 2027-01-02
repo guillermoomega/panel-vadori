@@ -76,7 +76,7 @@ const ViewReservaCrear = (() => {
         completarCostoDesdeCotizacion();
         renderCotizacion();
       }
-      if (ev.target.id === "reserva-buscar-salida" && resultadosBusqueda.length) {
+      if (["reserva-buscar-salida", "reserva-buscar-estado", "reserva-buscar-pago"].includes(ev.target.id) && resultadosBusqueda.length) {
         renderResultados();
       }
       // El precio depende de la temporada del ingreso; al editar no se pisa el costo ya guardado.
@@ -327,30 +327,68 @@ const ViewReservaCrear = (() => {
     return new Date(Date.now() - 3 * 60 * 60 * 1000).toISOString().slice(0, 10);
   }
 
-  // Filtro por salida sobre lo ya buscado (el backend ordena por ingreso descendente, las vigentes vienen primero)
+  // "Sin pagar" sigue el criterio de las tarjetas de Ingresos: una cancelada no cuenta como sin pagar
+  function pasaFiltroEstadoPago(r) {
+    const estadoSel = document.getElementById("reserva-buscar-estado");
+    const pagoSel = document.getElementById("reserva-buscar-pago");
+    const estado = estadoSel ? estadoSel.value : "todos";
+    const pago = pagoSel ? pagoSel.value : "todos";
+    if (estado !== "todos" && r.estado !== estado) return false;
+    if (pago === "pagado" && !r.pagado) return false;
+    if (pago === "sin_pagar" && (r.pagado || r.estado === "Cancelada")) return false;
+    return true;
+  }
+
+  // Suma al selector de estado los que traigan los datos y no estén en la lista fija (estados nuevos de Airtable)
+  function completarOpcionesEstado() {
+    const sel = document.getElementById("reserva-buscar-estado");
+    if (!sel) return;
+    const existentes = new Set(Array.from(sel.options).map(o => o.value));
+    for (const r of resultadosBusqueda) {
+      if (r.estado && !existentes.has(r.estado)) {
+        existentes.add(r.estado);
+        sel.insertAdjacentHTML("beforeend", `<option value="${Utils.escapeHtml(r.estado)}">${Utils.escapeHtml(r.estado)}</option>`);
+      }
+    }
+  }
+
+  function etiquetaPago(r) {
+    if (r.estado === "Cancelada") return "";
+    return ` <span class="badge ${r.pagado ? "badge-ok" : "badge-neutral"}">${r.pagado ? "Pagado" : "Sin pagar"}</span>`;
+  }
+
+  // Filtros por salida, estado y pago sobre lo ya buscado (el backend ordena por ingreso descendente, las vigentes vienen primero)
   function renderResultados() {
     const cont = document.getElementById("reserva-buscar-resultados");
     const filtroSel = document.getElementById("reserva-buscar-salida");
     if (!cont) return;
+    completarOpcionesEstado();
     if (!resultadosBusqueda.length) {
       cont.innerHTML = `<p class="reserva-buscar-msg">${listadoVigentes ? "No hay reservas activas desde hoy." : "Sin resultados."}</p>`;
       return;
     }
     const soloVigentes = !filtroSel || filtroSel.value === "hoy";
     const hoy = hoyARG();
-    const visibles = soloVigentes ? resultadosBusqueda.filter(r => r.checkout && r.checkout >= hoy) : resultadosBusqueda;
-    if (!visibles.length) {
+    const porSalida = soloVigentes ? resultadosBusqueda.filter(r => r.checkout && r.checkout >= hoy) : resultadosBusqueda;
+    if (!porSalida.length) {
       const ocultas = resultadosBusqueda.length;
       cont.innerHTML = `<p class="reserva-buscar-msg">Sin reservas con salida desde hoy (${ocultas} anterior${ocultas === 1 ? "" : "es"}: elegí "Todas" para verlas).</p>`;
       return;
     }
+    const visibles = porSalida.filter(pasaFiltroEstadoPago);
+    if (!visibles.length) {
+      const extra = listadoVigentes ? " El listado inicial no trae canceladas: buscá por nombre para verlas." : "";
+      cont.innerHTML = `<p class="reserva-buscar-msg">Ninguna de las ${porSalida.length} reservas coincide con esos filtros.${extra}</p>`;
+      return;
+    }
+    const filtrando = visibles.length !== porSalida.length;
     const titulo = listadoVigentes
-      ? `<p class="reserva-buscar-msg">Reservas activas desde hoy (${visibles.length}). Escribí un nombre para buscar.</p>`
-      : "";
+      ? `<p class="reserva-buscar-msg">Reservas activas desde hoy (${filtrando ? `${visibles.length} de ${porSalida.length}` : visibles.length}). Escribí un nombre para buscar.</p>`
+      : (filtrando ? `<p class="reserva-buscar-msg">${visibles.length} de ${porSalida.length} reservas.</p>` : "");
     cont.innerHTML = titulo + visibles.map(r => `
       <button type="button" class="reserva-buscar-item" data-id="${Utils.escapeHtml(r.id)}">
         <strong>${Utils.escapeHtml(r.nombre)}</strong> — ${Utils.escapeHtml(unidadLabel(r))} ·
-        ${Utils.rangoFechas(r.checkin, r.checkout)} · ${Utils.escapeHtml(r.estado)}
+        ${Utils.rangoFechas(r.checkin, r.checkout)} · ${Utils.escapeHtml(r.estado)}${etiquetaPago(r)}
       </button>`).join("");
   }
 
@@ -705,6 +743,25 @@ const ViewReservaCrear = (() => {
             </select>
           </div>
           <button type="button" id="reserva-buscar-btn" class="btn-secundario">Buscar</button>
+        </div>
+        <div class="reserva-buscar-fila reserva-buscar-filtros">
+          <div class="form-field">
+            <label for="reserva-buscar-estado">Estado</label>
+            <select id="reserva-buscar-estado">
+              <option value="todos" selected>Todos</option>
+              <option value="Confirmada">Confirmada</option>
+              <option value="Pendiente">Pendiente</option>
+              <option value="Cancelada">Cancelada</option>
+            </select>
+          </div>
+          <div class="form-field">
+            <label for="reserva-buscar-pago">Pago</label>
+            <select id="reserva-buscar-pago">
+              <option value="todos" selected>Todos</option>
+              <option value="pagado">Pagado</option>
+              <option value="sin_pagar">Sin pagar</option>
+            </select>
+          </div>
         </div>
         <div id="reserva-buscar-resultados" class="reserva-buscar-resultados"></div>
       </div>
