@@ -138,6 +138,10 @@ const ViewCheckins = (() => {
       : "";
 
     const asignar = Utils.bloqueAsignar(r, unidades, reservas);
+    // Horario que avisó el huésped por WhatsApp (aviso_horario_llegada); solo para ingresos de hoy en adelante
+    const llegada = (r.hora_llegada && r.checkin >= Utils.todayISO())
+      ? `<div class="card-sub card-llegada">🕒 Llegada: ${Utils.escapeHtml(r.hora_llegada)}</div>`
+      : "";
 
     return `
       <div class="card${tieneDetalle ? " card-clickable" : ""}">
@@ -146,6 +150,7 @@ const ViewCheckins = (() => {
             <div class="card-title">${Utils.escapeHtml(r.huesped || "Sin nombre")}${tieneDetalle ? ' <span class="card-info-icon">ⓘ</span>' : ""}</div>
             <div class="card-sub">${Utils.escapeHtml(Utils.rangoFechas(r.checkin, r.checkout))}</div>
             <div class="card-sub">${sub}</div>
+            ${llegada}
           </div>
           <div class="card-meta">
             <span class="badge ${Utils.badgeClaseReserva(estado)}">${Utils.escapeHtml(estado || "—")}</span>

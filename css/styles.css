@@ -379,6 +379,7 @@ body {
   color: var(--text-muted);
   margin-top: 2px;
 }
+.card-llegada { color: var(--accent); font-weight: 600; }
 
 .card-meta {
   text-align: right;
